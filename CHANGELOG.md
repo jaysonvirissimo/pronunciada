@@ -3,6 +3,21 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
+## 1.3.1 (2026-12-12)
+
+- `timings(audio, text)`: the start and end of every word and sound, and a range to play for each
+  word, for playing a learner's word next to the same word from a reference recording. Held out, the
+  range keeps the whole word 90.5 % of the time in English, 98.4 % in Mandarin and 91.1 % in German
+  (`docs/TIMINGS.md`, `results/timings.md`). Also `pronunciada timings` on the command line. It is a
+  separate pass and changes no score.
+- Single-word prompts: the sounds of the word have their own model in the same seven languages as the
+  word model of 1.3.0. On held-out learner words cut from speechocean762 sentences, poor sounds that
+  pass fall from 49.0 % to 36.7 % with as many good sounds failed as before (3.9 %), and good against
+  poor sounds are told apart better (AUC 0.900 to 0.920). Alone is still behind inside a sentence
+  (0.951). Only `prob` of the sounds of a one-word prompt changes (`results/shortword_sounds.md`).
+  Switch: `PRONUNCIADA_SOUND_LONE=0`. The C++ core does not have this model yet.
+- A word that was not said has no length estimate (Python and C++ core).
+
 ## 1.3.0 (2026-12-07)
 
 - Single-word prompts have their own word model in English, German, Spanish, French, Portuguese,

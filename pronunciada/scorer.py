@@ -291,6 +291,9 @@ class Scorer:
         from . import word_lone as _WO                    # a one-word prompt has its own word model
 
         self.word_lone = _WO.params(self.lang)
+        from . import sound_lone as _SO                   # and its own sound model
+
+        self.sound_lone = _SO.params(self.lang)
         from . import stress_rel as _SR                   # round 19: reliability-weighted stress factor
 
         self.stress_rel = _SR.params(self.lang)
@@ -731,6 +734,24 @@ class Scorer:
         res.timing_ms = {k: round(v, 3) for k, v in timing.items()}
         return res
 
+    def timings(self, audio, text, *, padding: float | None = None, short_word: float | None = None,
+                check: bool = True):
+        """Start and end of every word and sound of `text` in `audio`, and a playback range per word:
+        a pronunciada.types.TimingResult. audio and text as for score(); words[i] is the same word as
+        words[i] of score(). It works for any recording of the text (the learner's, or a reference
+        recording to play next to it) and changes no score: the times come from a pass of their own
+        (pronunciada.timing).
+
+        padding: seconds added on each side of a word for its playback range (default 0.03);
+        short_word: a word shorter than this many seconds is played together with a neighboring word
+        (default 0.12; 0 = never);
+        check: also run the scorer's checks: `fits` (the recording fits the text) and, per word,
+        `found` = False for a word that was not said. With check=False every word gets a time and
+        `fits` is None; use it only for a recording known to be of the text (one model pass less)."""
+        from .timing import timings as _timings
+
+        return _timings(self, audio, text, padding=padding, short_word=short_word, check=check)
+
     def rescore(self, result: SentenceResult, strictness: float) -> SentenceResult:
         """Same audio and text at another strictness, from the evidence cached on `result`
         (no acoustic model, alignment or calibrator run)."""
@@ -938,6 +959,17 @@ class Scorer:
                 self.word_lone, c["W"], float(c["w_zl"][0]), float(c["w_zs"][0]),
                 float(np.asarray(c["w_reg"], np.float64)[0])))
             pw = np.array([float(C.sigmoid(C.blend_logit(lzl, lzs, s)))])
+        if (len(ref.words) == 1 and len(c["w_zl"]) == 1 and getattr(self, "sound_lone", None) is not None
+                and not floored and c.get("s_reg") is not None and len(ps) >= 2):
+            # the sounds of a word recorded on its own: the sentence-trained sound model ranks them less
+            # well and lets half of the poor ones pass (sound_lone.py). Same conditions as the word above;
+            # a one-sound word keeps the shipped model (the model was fitted on words of two or more sounds).
+            from . import sound_lone as _SO
+
+            szl, szs = _SO.logits(self.sound_lone, _SO.features(
+                self.sound_lone["features"], c["W"], c["s_zl"], c["s_zs"], c["s_reg"], float(c["w_zl"][0]),
+                float(c["w_zs"][0]), float(np.asarray(c["w_reg"], np.float64)[0])))
+            ps = C.sigmoid(C.blend_logit(szl, szs, s))
         w_score = None if c.get("w_reg") is None else np.clip(np.asarray(c["w_reg"], np.float64) / 10.0, 0.0, 1.0)
         pr = c.get("prosody") or [dict() for _ in ref.syllables]
         lres = c.get("length")
@@ -1301,3 +1333,14 @@ def score(audio, text, lang: str, strictness: float = 0.5, **kw) -> SentenceResu
         if sc is None:
             sc = _SCORERS[key] = Scorer(lang, **kw)
     return sc.score(audio, text, strictness=strictness)
+
+
+def timings(audio, text, lang: str, *, padding: float | None = None, short_word: float | None = None,
+            check: bool = True, **kw):
+    """One-call word and sound times (Scorer.timings), with the Scorer that score() uses."""
+    key = (lang, tuple(sorted(kw.items())))
+    with _SCORERS_LOCK:
+        sc = _SCORERS.get(key)
+        if sc is None:
+            sc = _SCORERS[key] = Scorer(lang, **kw)
+    return sc.timings(audio, text, padding=padding, short_word=short_word, check=check)

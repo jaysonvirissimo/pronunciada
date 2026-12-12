@@ -7,8 +7,8 @@
 """
 __version__ = "1.3.0"
 
-from .types import (PhoneResult, Reference, SentenceResult, SyllableResult,  # noqa: E402,F401
-                    WordResult)
+from .types import (PhoneResult, Reference, SentenceResult, SoundTiming,  # noqa: E402,F401
+                    SyllableResult, TimingResult, WordResult, WordTiming)
 
 
 def score(audio, text, lang: str = "en", strictness: float = 0.5, **kw) -> SentenceResult:
@@ -18,6 +18,17 @@ def score(audio, text, lang: str = "en", strictness: float = 0.5, **kw) -> Sente
     from .text import normalize_lang
 
     return _score(audio, text, normalize_lang(lang), strictness=strictness, **kw)
+
+
+def timings(audio, text, lang: str = "en", *, padding: float | None = None, short_word: float | None = None,
+            check: bool = True, **kw) -> TimingResult:
+    """Start and end of every word and sound of `text` in `audio`, and a playback range per word
+    (Scorer.timings). words[i] is the same word as in score(). The Scorer is the one score() uses for
+    the same language and options; `kw` goes to Scorer()."""
+    from .scorer import timings as _timings
+    from .text import normalize_lang
+
+    return _timings(audio, text, normalize_lang(lang), padding=padding, short_word=short_word, check=check, **kw)
 
 
 def __getattr__(name):
@@ -41,7 +52,7 @@ def __getattr__(name):
     raise AttributeError(f"module 'pronunciada' has no attribute {name!r}")
 
 
-__all__ = ["Scorer", "score", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
+__all__ = ["Scorer", "score", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
            "SentenceResult", "WordResult", "SyllableResult",
-           "PhoneResult",
+           "PhoneResult", "TimingResult", "WordTiming", "SoundTiming",
            "Reference", "AudioError", "ModelDownloadError", "__version__"]

@@ -6,6 +6,7 @@
 |---|---|
 | `pronunciada check AUDIO "TEXT"` | score one recording, print a compact report |
 | `pronunciada score AUDIO "TEXT" --lang en` | the detailed per-sound table (unchanged from earlier versions) |
+| `pronunciada timings AUDIO "TEXT" --lang en` | start and end of every word and a range to play for each ([TIMINGS.md](TIMINGS.md)) |
 | `pronunciada langs` | supported languages and the extra each needs |
 | `pronunciada serve` | local HTTP server ([SERVER.md](SERVER.md)) |
 | `pronunciada diagnose AUDIO "TEXT" --lang en` | everything a bug report needs about one recording, ready to paste |

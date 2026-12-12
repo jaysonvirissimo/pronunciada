@@ -2,6 +2,7 @@
 
     pronunciada check AUDIO "TEXT" [--lang en] [--strictness 0.5] [--json] [--no-color]
     pronunciada score AUDIO "TEXT" --lang en [--strictness 0.5] [--json]   (detailed table)
+    pronunciada timings AUDIO "TEXT" --lang en [--json]   (start and end of every word, and a range to play)
     pronunciada langs [--json]
     pronunciada serve [--host 127.0.0.1] [--port 8765] [--azure-compat]
     pronunciada --version
@@ -67,6 +68,18 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--lang", required=True)
     _common(s)
 
+    tm = sub.add_parser("timings", help="start and end of every word, and a range to play for each")
+    tm.add_argument("audio")
+    tm.add_argument("text")
+    tm.add_argument("--lang", required=True)
+    tm.add_argument("--padding", type=float, default=None, help="seconds added on each side of a word (default 0.03)")
+    tm.add_argument("--short-word", type=float, default=None,
+                    help="a word shorter than this is played with its neighbor (default 0.12 s)")
+    tm.add_argument("--no-check", action="store_true",
+                    help="skip the checks that the text was said (for a reference recording known to be of the text)")
+    tm.add_argument("--json", action="store_true", help="print the TimingResult as JSON")
+    _execution_options(tm)
+
     lg = sub.add_parser("langs", help="list supported languages and the extras each needs")
     lg.add_argument("--json", action="store_true")
 
@@ -109,6 +122,37 @@ def cmd_score(a) -> int:
         if res.audio is not None:
             iss = ", ".join(res.audio["issues"]) or "none"
             print(f"audio: issues {iss}" + ("  (retry recommended)" if res.audio["retry_recommended"] else ""))
+    return 0
+
+
+def cmd_timings(a) -> int:
+    from .scorer import Scorer
+    from .text import normalize_lang
+
+    try:
+        sc = Scorer(normalize_lang(a.lang), precision=a.precision, threads=a.threads)
+        res = sc.timings(a.audio, a.text, padding=a.padding, short_word=a.short_word, check=not a.no_check)
+    except (ValueError, TypeError, OSError, ImportError, RuntimeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if a.json:
+        print(json.dumps(res.to_dict(), ensure_ascii=not sys.stdout.isatty(), indent=1))
+        return 0
+    if not res.fits:
+        print("the recording does not fit the text: " + ("; ".join(res.warnings) or "no times"))
+        return 0
+    print(f"{'word':<18}{'start':>8}{'end':>8}   {'play from':>9}{'to':>8}   sounds")
+    for w in res.words:
+        if not w.found:
+            print(f"{w.text:<18}{'not found':>16}")
+            continue
+        lo, hi = w.clip_words or (0, -1)
+        other = [res.words[i].text for i in range(lo, hi + 1) if res.words[i] is not w]
+        grp = f"  (played with: {' '.join(other)})" if other else ""
+        print(f"{w.text:<18}{w.start:8.2f}{w.end:8.2f}   {w.clip_start:9.2f}{w.clip_end:8.2f}   "
+              + " ".join(s.ipa for s in w.sounds) + grp)
+    for m in res.warnings:
+        print("note: " + m)
     return 0
 
 
@@ -248,7 +292,7 @@ def cmd_serve(a) -> int:
 
 def main(argv=None) -> int:
     a = _parser().parse_args(argv)
-    return {"score": cmd_score, "check": cmd_check, "langs": cmd_langs, "serve": cmd_serve,
+    return {"score": cmd_score, "check": cmd_check, "langs": cmd_langs, "timings": cmd_timings, "serve": cmd_serve,
             "diagnose": cmd_diagnose}[a.cmd](a)
 
 

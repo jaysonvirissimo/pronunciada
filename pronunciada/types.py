@@ -212,3 +212,49 @@ class SentenceResult:
             w["syllables"] = [make(SyllableResult, s) for s in w.get("syllables") or []]
             words.append(make(WordResult, w))
         return make(cls, {**d, "words": words})
+
+
+# --------------------------------------------------------------------------- timings
+
+@dataclass
+class SoundTiming:
+    ipa: str                       # the expected sound
+    start: float | None            # seconds; None when the sound's time could not be found
+    end: float | None
+
+
+@dataclass
+class WordTiming:
+    text: str
+    found: bool                    # False: the word was not heard, or its time could not be found
+    start: float | None            # seconds; None when not found
+    end: float | None
+    # suggested playback range: the word with padding. A short word is played together with a
+    # neighboring word; clip_words = (first, last) index of the words the range covers
+    clip_start: float | None = None
+    clip_end: float | None = None
+    clip_words: tuple[int, int] | None = None
+    sounds: list[SoundTiming] = field(default_factory=list)
+
+
+@dataclass
+class TimingResult:
+    """Word and sound times of one recording (pronunciada.timings). words[i] is the same word as
+    words[i] of the SentenceResult that score() returns for the same text."""
+    lang: str
+    text: str
+    duration: float                # seconds of audio
+    # False: the recording does not fit the text (the text is too long for the audio, none of its
+    # sounds was heard, or fewer than half of its words were found). None: not checked
+    fits: bool | None
+    found: float                   # share of the words that were found
+    words: list[WordTiming] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    audio: dict | None = None      # the audio check, as SentenceResult.audio; None when off
+    timing_ms: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        """Plain JSON-serializable dict of every field."""
+        from dataclasses import asdict
+
+        return asdict(self)

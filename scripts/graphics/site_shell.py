@@ -13,7 +13,7 @@ from common import ROOT
 
 HOME = ROOT / "site/index.html"
 GITHUB = "https://github.com/moglearn/pronunciada"
-DEMO = "https://pronunciada-demo.cada-develop.workers.dev/"
+DEMO = "https://demo.pronunciada.dev/"
 SITE = "https://pronunciada.dev/"
 PAGES = (("benchmarks", "Benchmarks", "benchmarks/"), ("samples", "Samples", "samples/"), ("demo", "Demo", DEMO), ("docs", "Docs", "docs/"))
 esc = html.escape

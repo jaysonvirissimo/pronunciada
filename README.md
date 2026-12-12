@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://pronunciada.dev">Website</a> ·
   <a href="https://pronunciada.dev/benchmarks/">Benchmarks</a> ·
-  <a href="https://pronunciada-demo.cada-develop.workers.dev/">Demo</a> ·
+  <a href="https://demo.pronunciada.dev/">Demo</a> ·
   <a href="https://huggingface.co/kimitonatsu/pronunciada">Hugging Face</a>
 </p>
 

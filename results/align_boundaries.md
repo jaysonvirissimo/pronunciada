@@ -341,6 +341,67 @@ no length. A phone the refiner leaves shorter than 10 ms keeps the edges of the 
 accuracy, because some real phones are that short. A cap on how far the refiner may move an edge was also
 tried and made the development sets worse.
 
+## The refiner on Kaldi filterbank features (2026-12-12)
+
+The refiner above reads a log-mel spectrogram computed by `feats.py` itself. sherpa-onnx computes its
+features with kaldi-native-fbank, so a refiner that is to run inside it should read those.
+`models/zipa_refiner_knf.*` is that version: the same network, training recordings, targets and settings
+as `zipa_refiner_multi`, with the 32 log-mel bins taken from kaldi-native-fbank (16 kHz, 25 ms frames every
+5 ms, povey window, pre-emphasis 0.97, `snip_edges` off, no dither, 60 to 7,600 Hz, mean removed per
+recording). `ALIGN_FEAT=knf` selects these features in `feats.py`.
+
+**What was tried, on the development sets only.** The default filterbank range (20 Hz to 400 Hz under
+Nyquist), no pre-emphasis, a Hanning window, 40 samples of padding in front, twice the epochs, twice the
+examples per file, examples made with the pause rule on, and the 60 to 7,600 Hz range. The score is the
+mean of the 15 development figures below (within 20 ms, %).
+
+| setup | runs | mean score | range over runs |
+|---|---|---|---|
+| `zipa_refiner_multi` (own features) | 1 | 81.1 | |
+| Kaldi features, default range | 3 | 80.7 | 80.4 to 81.0 |
+| Kaldi features, 60 to 7,600 Hz | 4 | 81.2 | 80.4 to 81.9 |
+| the four 60 to 7,600 Hz runs averaged into one model | | 81.6 | |
+
+Runs that differ only in the random seed differ by up to 1.5 points, mostly in the English word edges (a
+few hundred words). So no single run was picked. `zipa_refiner_knf` is the mean of the log-probabilities of
+all four 60 to 7,600 Hz runs, in one file (`refine.py` loads a list of networks as one; the ONNX file holds
+all four, 403 kB, 93,956 parameters).
+
+**Development sets, within 20 ms (%), `zipa_refiner_multi` → `zipa_refiner_knf`.**
+
+| set | figure | multi | knf |
+|---|---|---|---|
+| English (TIMIT sample, dev half) | phone starts / ends | 82.9 / 83.5 | 83.3 / 83.7 |
+| | word starts / ends | 72.2 / 70.9 | 72.2 / 69.0 |
+| Mandarin (BZNSYP, dev half) | phone starts / ends | 86.9 / 85.3 | 87.8 / 86.1 |
+| German (FLEURS dev, against MFA) | inside words / word starts / word ends | 87.7 / 77.8 / 74.7 | 87.6 / 79.9 / 76.5 |
+| French | inside words / word starts / word ends | 92.8 / 84.5 / 77.7 | 93.4 / 86.9 / 81.3 |
+| Spanish | inside words / word starts / word ends | 91.4 / 84.9 / 81.0 | 91.5 / 87.0 / 83.2 |
+
+**Test sets, scored once with this model** (expected phones from espeak-ng; English 2,280 phones on 80
+recordings and 605 words, Mandarin 14,903 phones on 473 recordings, German 96 FLEURS test sentences against
+the MFA model).
+
+| set | figure | multi | knf |
+|---|---|---|---|
+| English | phone starts / ends within 20 ms | 80.9 / 83.2 % | 80.8 / 83.6 % |
+| | word starts / ends within 20 ms | 66.8 / 65.1 % | 65.5 / 65.3 % |
+| | against english-mfa v3.0.0, within 20 ms | level | −0.0 points [−1.7, +1.9]; mean error −2.7 ms [−7.9, +0.1] |
+| Mandarin | phone starts / ends within 20 ms | 88.8 / 86.4 % | 89.6 / 87.5 % |
+| | against the MFA model, within 20 ms | +1.7 points | +2.8 points [+2.2, +3.4] |
+| German | inside words / word starts / word ends within 20 ms | 84.5 / 74.3 / 70.9 % | 85.1 / 75.6 / 72.1 % |
+| | quiet audio inside words, seconds per hour (MFA model: 173) | 97 | 97 |
+
+Seven of the nine accuracy figures are higher, English phone starts are level (−0.1) and English word
+starts are 1.3 points lower on 605 words, which is inside what one training seed moves on the development
+half. The Mandarin gain (about one point on 14,903 phones) is the clearest. The test sets had been scored
+once before with a Kaldi-feature model (the default range, a single run: English phones 80.4 / 83.8,
+Mandarin 89.0 / 86.8, German 84.6 / 75.2 / 71.8); that run was not used to choose anything.
+
+Not redone with this model: the tests on languages outside the eight (VoxAngeles, above) and the TextGrid
+example files, which are from `zipa_refiner_multi`. Averaging four networks makes the refiner step about
+three times slower (4.6 s against 1.5 s for the 250 s English test half, next to the ZIPA pass).
+
 ## What to keep in mind
 
 - The English test is small: 79 sentences, 2,101 phones. The open-data refiner and english-mfa v3.0.0 are

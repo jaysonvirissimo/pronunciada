@@ -1,4 +1,5 @@
 """Features and queries of the boundary refiner."""
+import os
 import numpy as np
 import zalign
 from labels import ipa39, match, SIL
@@ -15,8 +16,27 @@ def _melfb(n_fft=512, sr=16000, n=NMEL, lo=60.0, hi=7600.0):
     return fb
 FB = _melfb(); WIN = np.hanning(400).astype(np.float32)
 
+FEAT = os.environ.get("ALIGN_FEAT", "own")     # "knf": the filterbank of kaldi-native-fbank, as sherpa-onnx computes it
+KNF = dict(preemph=0.97, window="povey", low=60.0, high=7600.0, pad=0, bins=NMEL)   # the settings of models/zipa_refiner_knf
+KNF.update({k: (v if k == "window" else float(v)) for k, v in (x.split("=") for x in os.environ.get("ALIGN_KNF", "").split(",") if x)})
+
+def _knf(wav):
+    """Mel bins every 5 ms from kaldi-native-fbank (25 ms window, no dither, snip_edges off), mean-normalised per
+    recording. `pad`: samples of silence put in front, so that with 40 frame g is centred at g * 5 ms."""
+    import kaldi_native_fbank as knf
+    o = knf.FbankOptions(); o.frame_opts.samp_freq = 16000; o.frame_opts.dither = 0.0; o.frame_opts.snip_edges = False
+    o.frame_opts.frame_shift_ms = 5.0; o.frame_opts.frame_length_ms = 25.0; o.mel_opts.num_bins = int(KNF["bins"])
+    o.frame_opts.preemph_coeff = KNF["preemph"]; o.frame_opts.window_type = KNF["window"]
+    o.mel_opts.low_freq = KNF["low"]; o.mel_opts.high_freq = KNF["high"]
+    x = np.asarray(wav, np.float32)
+    if KNF["pad"]: x = np.concatenate([np.zeros(int(KNF["pad"]), np.float32), x])
+    f = knf.OnlineFbank(o); f.accept_waveform(16000, x.tolist()); f.input_finished()
+    m = np.stack([f.get_frame(i) for i in range(f.num_frames_ready)]).astype(np.float32)
+    return m - m.mean(0, keepdims=True)
+
 def melspec(wav):
     """log-mel on a 5 ms grid; step g is centred at g * 5 ms. Mean-normalised per recording."""
+    if FEAT == "knf": return _knf(wav)
     n = len(wav) // 80 + 1
     x = np.concatenate([np.zeros(200, np.float32), wav.astype(np.float32), np.zeros(600, np.float32)])
     idx = np.arange(n)[:, None] * 80 + np.arange(400)[None]

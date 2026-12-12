@@ -1,6 +1,6 @@
 import sys, numpy as np, torch
 from refiner import *
-import os; SIG = float(os.environ.get("SIG", "1.0")); torch.manual_seed(0); np.random.seed(0)
+import os; SIG = float(os.environ.get("SIG", "1.0")); SEED = int(os.environ.get("SEED", "0")); torch.manual_seed(SEED); np.random.seed(SEED)
 data = sys.argv[1].split(","); out = sys.argv[2]; epochs = int(sys.argv[3]) if len(sys.argv) > 3 else 20
 maxdev = float(sys.argv[4]) if len(sys.argv) > 4 else 1e9      # keep examples where teacher and ZIPA differ by at most this (steps)
 CAP = int(os.environ.get("CAP", "0")); rs = np.random.default_rng(0); Xs, Is, Ys = [], [], []

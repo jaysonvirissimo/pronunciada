@@ -4,9 +4,18 @@ import feats, zalign
 from refiner import *
 _M = {}
 KEEP = float(os.environ.get("REFINE_KEEP", "0.01"))   # a phone the refiner leaves shorter than this (s) keeps its first-pass edges; 0 = off
+class Mean(torch.nn.Module):
+    """Several refiners as one: the mean of their log-probabilities (a file that holds a list of them, or paths joined with ',')."""
+    def __init__(self, ms):
+        super().__init__(); self.ms = torch.nn.ModuleList(ms); self.gap = ms[0].gap
+    def forward(self, x, ids):
+        return torch.stack([torch.log_softmax(m(x, ids), 1) for m in self.ms]).mean(0)
+
 def load(path):
     if path not in _M:
-        _M[path] = from_state(torch.load(path, map_location="cpu"))
+        sds = [s for p in path.split(",") for s in (lambda o: o if isinstance(o, list) else [o])(torch.load(p, map_location="cpu"))]
+        ms = [from_state(s) for s in sds]
+        _M[path] = ms[0] if len(ms) == 1 else Mean(ms).eval()
     return _M[path]
 
 def refine(model_path, z, ph, wav, passes=2, shifts=(0, 1, 2, 3)):

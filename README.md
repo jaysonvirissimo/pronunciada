@@ -180,10 +180,11 @@ A result also has:
 - for Mandarin, the tone heard on each syllable and a score for each character
 - warnings when a recording is clipped, noisy or mostly silence
 
-Three more things build on it:
+More builds on it:
 
 - `result.contrast(word, sound, against="i")` checks whether the speaker said the expected sound or the named one. A minimal-pair drill such as "ship" and "sheep" needs that check ([docs/CONTRAST.md](docs/CONTRAST.md)).
 - `scorer.timings(audio, text)` gives the start and end of every word and a range to play for it, so an app can play the learner's word next to the same word cut from a reference recording ([docs/TIMINGS.md](docs/TIMINGS.md)).
+- Experimental: `scorer.live(text)` takes audio while the speaker is still talking and marks each word as it is said, about 0.4 s after the word ([docs/LIVE.md](docs/LIVE.md)).
 - [docs/PRACTICE_LOOP.md](docs/PRACTICE_LOOP.md) shows how to build practice on top of the scores. It finds the weakest sound, plays the learner's word next to a model recording and scores the retry.
 
 The `strictness` setting, from 0 to 1, makes every score more lenient or more strict.

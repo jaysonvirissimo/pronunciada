@@ -734,6 +734,15 @@ class Scorer:
         res.timing_ms = {k: round(v, 3) for k, v in timing.items()}
         return res
 
+    def live(self, text, *, sample_rate: int = 16000, interval: float | None = None, budget: float | None = None):
+        """Experimental: a `LiveScorer` for one reading of `text`, fed audio while the speaker talks
+        (`feed(samples)` gives each word's state so far, `finish()` the normal result). pronunciada/live.py,
+        docs/LIVE.md."""
+        from . import live as L
+
+        return L.LiveScorer(self, text, sample_rate=sample_rate, interval=L.INTERVAL if interval is None else interval,
+                            budget=L.BUDGET if budget is None else budget)
+
     def timings(self, audio, text, *, padding: float | None = None, short_word: float | None = None,
                 check: bool = True):
         """Start and end of every word and sound of `text` in `audio`, and a playback range per word:

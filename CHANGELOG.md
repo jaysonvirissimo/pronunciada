@@ -3,6 +3,13 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
+## Unreleased
+
+- Experimental: `Scorer.live(text)` scores a reading while the speaker is still talking. On unseen
+  learner recordings 79 % of the words are shown as correct about 0.4 s after they end, and 0.4 % of
+  those are wrong at the end; a mistake is signalled while speaking about a third of the time
+  (`docs/LIVE.md`, `results/live.md`). Python only.
+
 ## 1.3.1 (2026-12-12)
 
 - `timings(audio, text)`: the start and end of every word and sound, and a range to play for each

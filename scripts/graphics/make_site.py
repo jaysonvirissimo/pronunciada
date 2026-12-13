@@ -351,7 +351,7 @@ def readme_images() -> None:
     render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-119-rt.jpg", 920, 196)
     render(card + figure_runs() + "</body></html>", ROOT / "docs/assets/runs-rt.jpg", 920, 196)
     pipe = card.replace("</style>", PIPE_CSS + "</style>") + figure_pipeline() + "</body></html>"
-    render(pipe, ROOT / "docs/assets/pipeline-line.jpg", 920, 400)
+    render(pipe, ROOT / "docs/assets/pipeline-line-2.jpg", 920, 400)
     langs = re.search(r'<div class="langs">.*?</div>', page, re.S).group(0)
     card_html = head.replace("url(assets/gradient.jpg)", f"url('{(ROOT / 'site/assets/gradient.jpg').as_uri()}')") + langs + "</body></html>"
     render(card_html, ROOT / "docs/assets/languages.jpg", 920, height_of(card_html, 920))
@@ -373,4 +373,4 @@ if __name__ == "__main__":
     space.write_text(re.sub(r"(<!-- gen:stats -->).*?(<!-- /gen:stats -->)", lambda m: f"{m.group(1)}\n{stats()}\n{m.group(2)}", text, flags=re.S),
                      encoding="utf-8")
     readme_images()
-    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-119-rt.jpg, runs-rt.jpg, pipeline-line.jpg and languages.jpg")
+    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-119-rt.jpg, runs-rt.jpg, pipeline-line-2.jpg and languages.jpg")

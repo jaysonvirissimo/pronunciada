@@ -2,8 +2,8 @@
 
     python scripts/graphics/make_logo.py
 
-The mark is a short waveform in which one bar has shrunk to a dot: a sound that was dropped,
-which is what the scorer exists to find. The lettering is Geist at weight 560 with tightened
+The mark is three squares in a column with the middle one stepped out of line, touching the other two at its corners: the one sound
+that is off, which is what the scorer exists to find. One flat color. The lettering is Geist at weight 560 with tightened
 spacing. Outputs, in docs/assets/: logo-light.svg and logo-dark.svg (mark and name, for light
 and dark backgrounds), logo-mark.svg (the mark alone) and avatar.png (the mark on a dark tile,
 for a profile picture). In site/assets/: logo-light.svg, logo-dark.svg, favicon.svg and
@@ -45,35 +45,26 @@ def outline(text: str, weight: float = WEIGHT, tracking: float = TRACKING):
     return "".join(parts), x, ext.ascender, -ext.descender, upem
 
 
-SHAPE = (0.5, None, 1.0, 0.72, 0.4)        # bar heights as a share of the mark's height; None is the dot
-ON_LIGHT, ON_DARK = ("#1d4ed8", "#0ea5a0"), ("#7db8ff", "#5eead4")      # the dot's gradient
-
-
-def mark(height: float, bar: float, gap: float, color: str, grad=ON_LIGHT, uid: str = "pron-dot") -> tuple[str, float]:
-    """The mark centered on y = 0 with its left edge at x = 0. Returns (svg, width)."""
-    out = [f'<linearGradient id="{uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{grad[0]}"/>'
-           f'<stop offset="1" stop-color="{grad[1]}"/></linearGradient>']
-    x = 0.0
-    for h in SHAPE:
-        if h is None:
-            out.append(f'<circle cx="{x + bar / 2:.1f}" cy="0" r="{bar * 0.66:.1f}" fill="url(#{uid})"/>')
-        else:
-            out.append(f'<rect x="{x:.1f}" y="{-h * height / 2:.1f}" width="{bar:.1f}" height="{h * height:.1f}" rx="{bar / 2:.1f}" fill="{color}"/>')
-        x += bar + gap
-    return "".join(out), x - gap
+SHAPE = (0.5, None, 1.0, 0.72, 0.4)        # the earlier waveform mark; the archived film script still reads it
+def mark(height: float, color: str) -> tuple[str, float]:
+    """The mark centered on y = 0 with its left edge at x = 0. Returns (svg, width).
+    The squares meet exactly at their corners, so the mark is one path on whole thirds of the height."""
+    s = height / 3
+    t = -height / 2
+    d = (f"M0 {t:.2f}h{s:.2f}v{s:.2f}h{s:.2f}v{s:.2f}h{-s:.2f}v{s:.2f}h{-s:.2f}v{-s:.2f}h{s:.2f}v{-s:.2f}h{-s:.2f}z")
+    return f'<path d="{d}" fill="{color}"/>', 2 * s
 
 
 def wordmark(color: str, with_mark: bool = True) -> str:
-    """The logo: mark and name. `color` is the lettering; the dot's gradient follows it."""
+    """The logo: mark and name, both in `color`."""
     paths, width, asc, desc, upem = outline("Pronunciada")
     cap = 0.72 * upem                      # trim to cap height plus descender of the "p"
     top, bottom = cap + 0.06 * upem, 0.24 * upem
     sign, shift = "", 0.0
     if with_mark:
-        light = color.lower() in ("#fff", "#ffffff")
-        shapes, w = mark(0.8 * upem, 0.105 * upem, 0.075 * upem, color, ON_DARK if light else ON_LIGHT)
+        shapes, w = mark(0.86 * upem, color)
         sign = f'<g transform="translate(0 {-cap / 2:.0f})">{shapes}</g>'
-        shift = w + 0.3 * upem
+        shift = w + 0.26 * upem
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {-top:.0f} {width + shift:.0f} {top + bottom:.0f}" '
             f'role="img" aria-label="Pronunciada">{sign}<g fill="{color}" transform="translate({shift:.0f} 0)">{paths}</g></svg>\n')
 
@@ -82,9 +73,8 @@ def tile(background: str | None = "#0b0b0c", size: int = 100, big: bool = False)
     """The mark alone: on a rounded dark tile (favicon, profile picture) or, with background=None, in black.
     big: the larger mark used for site icons, which search results show at about 18 px inside a circle; it
     still fits inside the circle inscribed in the tile."""
-    color, grad = ("#fff", ON_DARK) if background else ("#000", ON_LIGHT)
-    h, bar, gap = (0.62, 0.1, 0.072) if big else (0.54, 0.088, 0.064)
-    shapes, w = mark(h * size, bar * size, gap * size, color, grad)
+    color = "#fff" if background else "#000"
+    shapes, w = mark((0.62 if big else 0.56) * size, color)
     back = f'<rect width="{size}" height="{size}" rx="{0.24 * size:.0f}" fill="{background}"/>' if background else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="Pronunciada">{back}'
             f'<g transform="translate({(size - w) / 2:.1f} {size / 2})">{shapes}</g></svg>\n')

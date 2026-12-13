@@ -27,7 +27,7 @@ tags:
 ---
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/banner-52mb.jpg" alt="Pronunciada: state-of-the-art pronunciation assessment in a 52 MB model." width="100%">
+  <img src="https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/banner-52mb-2.jpg" alt="Pronunciada: state-of-the-art pronunciation assessment in a 52 MB model." width="100%">
 </p>
 
 # Pronunciada
@@ -78,7 +78,7 @@ The same recordings of language learners were scored by Pronunciada and by Micro
 
 <br>
 
-![Head-to-head with every system tested. Significantly ahead, no significant difference, significantly behind: OpenPronounce 37, 21, 0. Azure 22, 7, 0. OpenPronounce distilled 19, 8, 0. TonePerfect 14, 5, 0. Chivox 17, 1, 0. Lingolix 10, 2, 0.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/chart-headtohead-119.png)
+![Head-to-head with every system tested. Significantly ahead, no significant difference, significantly behind: OpenPronounce 37, 21, 0. Azure 22, 7, 0. OpenPronounce distilled 19, 8, 0. TonePerfect 14, 5, 0. Chivox 17, 1, 0. Lingolix 10, 2, 0.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/chart-headtohead-119-2.png)
 
 <br>
 
@@ -100,7 +100,7 @@ Recordings of learners graded by experts are public for only a few languages. To
 
 <br>
 
-![Head-to-head comparisons with Azure by language. Significantly ahead, no significant difference, significantly behind: English 13, 6, 0. Mandarin 7, 9, 0. Japanese 4, 2, 0. Spanish 4, 2, 0. French 4, 2, 0. German 5, 2, 0. Italian 4, 2, 0. Portuguese 4, 2, 0. Russian 4, 2, 0. Korean 3, 3, 0.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/chart-azure-52.png)
+![Head-to-head comparisons with Azure by language. Significantly ahead, no significant difference, significantly behind: English 13, 6, 0. Mandarin 7, 9, 0. Japanese 4, 2, 0. Spanish 4, 2, 0. French 4, 2, 0. German 5, 2, 0. Italian 4, 2, 0. Portuguese 4, 2, 0. Russian 4, 2, 0. Korean 3, 3, 0.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/chart-azure-52-2.png)
 
 <br>
 
@@ -130,7 +130,7 @@ Size on disk is everything a system loads. For Pronunciada that is the 52 MB spe
 
 ## How it works
 
-![How it works. Audio goes to the ZIPA speech model, which is frozen, then through Pronunciada's adapter, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from ZIPA into the calibration.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/pipeline-line.jpg)
+![How it works. Audio goes to the ZIPA speech model, which is frozen, then through Pronunciada's adapter, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from ZIPA into the calibration.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/pipeline-line-2.jpg)
 
 <br>
 

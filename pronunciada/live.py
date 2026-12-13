@@ -2,8 +2,13 @@
 
     live = scorer.live("It was a beautiful day")
     for chunk in microphone:                 # float32 or int16 samples, any chunk size
-        state = live.feed(chunk)             # state.words[i].state: pending / correct / likely_wrong / wrong
+        state = live.feed(chunk)             # state.words[i].correct turns True as words are said well
     result = live.finish()                   # the normal SentenceResult of score() on the whole recording
+
+Only one thing is shown before the end: that a word was said and passes. A word that is not marked
+may be unsaid, unclear or wrong; that is decided by `finish()`. A mistake needs the rest of the
+sentence to be judged well, a good word does not, so this is the part that can be shown early and
+hold (results/live.md).
 
 The speech model hears a whole recording at once, so nothing here is a streaming model. Every
 `interval` seconds the audio so far is heard again, and three steps follow:
@@ -14,20 +19,14 @@ The speech model hears a whole recording at once, so nothing here is a streaming
    speaker has clearly started the next word.
 2. Score. When a new word is complete, the normal scorer runs on the audio up to that word's end
    with the text up to that word. It reuses the model output of this update, so it costs little.
-3. Show. A word scored with nothing after it changes its verdict one time in five; with one
-   complete word after it, one time in thirty. So a word is shown as
-     correct       at once if it scores CORRECT_NOW or more, else once a word follows it and it scores CORRECT;
-     likely_wrong  once a word follows it, at least MIN_WORDS words are heard, and it scores LOW or less;
-     wrong         when a second scoring, one word later, is also LOW or less.
-   `correct` and `wrong` are kept. `likely_wrong` can still turn into `correct`.
+3. Mark. A word scored with nothing after it changes its verdict one time in five; with one
+   complete word after it, one time in thirty. So a word is marked correct at once if it scores
+   CORRECT_NOW or more, else once a word follows it and it scores CORRECT or more. A mark is kept.
 
 The reading is assumed to go once through the text, start to end. When the speaker restarts,
-repeats or says something else, the sounds on the path stop standing out (`match`, the share of the
-last RECENT tracked sounds that were heard clearly). Below MATCH_HOLD, or when two words in a row
-score low at one look, no new verdict is shown. When it stays below MATCH_LOST, or the path stops
-advancing while speech goes on, `lost` is true. `finish()` does not depend on any of this.
-
-Measured on speechocean762 learners, Mandarin, German and Japanese natives: results/live.md.
+repeats or says something else, the sounds on the path stop standing out (the share of the last
+RECENT tracked sounds heard clearly falls under MATCH), or two unmarked words in a row score LOW
+or less at one look. Nothing is marked at such an update.
 """
 from __future__ import annotations
 
@@ -45,30 +44,22 @@ CLEAR = -3.0                       # a sound stands out when its log probability
 SETTLE = 3                         # frames after the last sound of the last word before it counts as said
 PAD = 0.03                         # audio kept after a word's end when the text up to it is scored (s)
 CORRECT_NOW, CORRECT, LOW = 0.9, 0.75, 0.25
-MIN_WORDS = 3                      # a low score in a prefix shorter than this is not shown (short prompts score worse)
-RECENT = 10                        # sounds looked back over for the match below
-MATCH_HOLD, MATCH_LOST = 0.4, 0.2   # no new verdict below the first; lost after two updates below the second
-LOST_SECONDS, LOST_SOUNDS = 2.0, 15   # no new word for this long while this many sounds were heard: lost
-
+WINDOW = (4.0, 2.0, 1.5)           # (start, left, right) seconds: see _hear; None = hear all the audio every time
+RECENT, MATCH = 10, 0.4            # nothing is marked while under MATCH of the last RECENT tracked sounds stood out
 
 @dataclass
 class LiveWord:
     text: str
-    state: str = "pending"         # pending | correct | likely_wrong | wrong
-    prob: float | None = None      # the latest provisional probability that the word passes; None = not scored yet
+    correct: bool = False          # said, and passes; kept once set (finish() sets it from the final result)
 
 
 @dataclass
 class LiveResult:
     words: list[LiveWord] = field(default_factory=list)
-    said: int = 0                  # words the speaker has finished, by the tracker's count
-    lost: bool = False             # speech goes on but the text is not being followed
     duration: float = 0.0          # seconds of audio received
 
     def to_dict(self) -> dict:
-        return {"said": self.said, "lost": self.lost, "duration": round(self.duration, 3),
-                "words": [{"text": w.text, "state": w.state, "prob": None if w.prob is None else round(w.prob, 4)}
-                          for w in self.words]}
+        return {"duration": round(self.duration, 3), "words": [{"text": w.text, "correct": w.correct} for w in self.words]}
 
 
 def track(tab: np.ndarray, tokens: list[int]):
@@ -145,10 +136,8 @@ class LiveScorer:
         self._at = 0                             # samples at the last update
         self._gap = self.interval                # seconds of new audio the next update waits for
         self._scored = -1                        # last word the text was scored up to
-        self._lows: dict[int, int] = {}
-        self._progress = 0.0                     # audio time at which a new word was last counted
         self.result = LiveResult(words=[LiveWord(w.text) for w in self.ref.words])
-        self._off = 0
+        self._kept = None
         self.match = 1.0                         # share of the last RECENT tracked sounds that stood out
         self.seconds = 0.0                       # computing time spent in updates
 
@@ -182,13 +171,33 @@ class LiveScorer:
         return self.result
 
     def finish(self, strictness: float | None = None):
-        """The normal result for the whole recording (`Scorer.score`). Every word's live state is then
-        set from it."""
+        """The normal result for the whole recording (`Scorer.score`). Every word's mark is then set
+        from it."""
         res = self.scorer.score(self._audio(), self.ref, strictness=strictness)
         for w, r in zip(self.result.words, res.words):
-            w.prob, w.state = r.prob, ("correct" if r.prob >= 0.5 else "wrong")
-        self.result.said, self.result.lost = len(self.result.words), False
+            w.correct = bool(r.prob >= 0.5)
         return res
+
+    def _hear(self, wav: np.ndarray):
+        """Model output for the audio so far. With WINDOW = (start, left, right): once the recording is
+        longer than `start`, output older than `right` seconds is kept as it was, and only the audio
+        from `left` seconds before that point is heard again, so an update costs the same however long
+        the recording is."""
+        sc = self.scorer
+        if WINDOW is None or self._kept is None or len(wav) / 16000.0 < WINDOW[0]:
+            lp, _, emb = sc._posteriors(wav, {}, use_carriers=False)
+            self._kept = (lp, emb, 0)
+            return lp, emb
+        start, left, right = WINDOW
+        lp0, emb0, f = self._kept
+        if f == 0:
+            f = max(0, len(lp0) - int(right / FRAME))
+        s = max(0, f - int(left / FRAME))
+        lp1, _, emb1 = sc._posteriors(np.ascontiguousarray(wav[s * 320:]), {}, use_carriers=False)
+        lp = np.concatenate([lp0[:f], lp1[f - s:]])
+        emb = None if emb0 is None or emb1 is None else {k: np.concatenate([emb0[k][:f], emb1[k][f - s:]]) for k in emb0}
+        self._kept = (lp, emb, max(f, len(lp) - int(right / FRAME)))
+        return lp, emb
 
     # ------------------------------------------------------------------ one update
     def _update(self, wav: np.ndarray) -> None:
@@ -197,7 +206,7 @@ class LiveScorer:
         sc, R = self.scorer, self.result
         if len(wav) < 1600 or not self._tokens:
             return
-        lp, _, emb = sc._posteriors(wav, {}, use_carriers=False)
+        lp, emb = self._hear(wav)
         tab = emission_table(lp)
         first, last, peak = track(tab, self._tokens)
         T = len(tab)
@@ -214,15 +223,7 @@ class LiveScorer:
         now = len(wav) / 16000.0
         reached = sorted(first)[-RECENT:]
         self.match = float(np.mean([peak[k] >= CLEAR for k in reached])) if len(reached) >= RECENT else 1.0
-        if said + 1 > R.said:
-            R.said, self._progress = said + 1, now
-        k0 = min(T, int(max(self._progress - CENTRE, 0.0) / FRAME))
-        heard = int((tab[k0:, -1] > np.log(0.5)).sum())            # frames with speech since the last new word
-        stalled = R.said < len(R.words) and now - self._progress >= LOST_SECONDS and heard >= LOST_SOUNDS
-        self._off = self._off + 1 if self.match < MATCH_LOST else 0
-        R.lost = stalled or self._off >= 2       # the text is not being followed: said to the caller
-        hold = R.lost or self.match < MATCH_HOLD # not sure enough of the place: no new verdict this time
-        if hold or said <= self._scored or not (said >= 1 or said == len(R.words) - 1):
+        if self.match < MATCH or said <= self._scored or not (said >= 1 or said == len(R.words) - 1):
             return
         tk = self._of[said]
         end = CENTRE + FRAME * (last[tk[-1]] + 1)
@@ -242,27 +243,9 @@ class LiveScorer:
                 sc._lp_cache[key] = part
         res = sc.score(x, prefix(self.ref, said))
         probs = [float(w.prob) for w in res.words]
-        open_ = [i for i in range(said) if R.words[i].state not in ("correct", "wrong")]
-        if sum(probs[i] <= LOW for i in open_) >= 2 and any(probs[i] <= LOW and probs[i + 1] <= LOW for i in open_ if i + 1 < said + 1):
-            # two low words in a row at one look: more likely a stumble than two mistakes; show nothing now
-            for i in range(said + 1):
-                R.words[i].prob = probs[i]
-            return
-        for i in range(said + 1):
-            w, p = R.words[i], probs[i]
-            w.prob = p
-            if w.state in ("correct", "wrong"):
-                continue
-            if i == said:
-                if p >= CORRECT_NOW:
-                    w.state = "correct"
-            elif p >= CORRECT:
-                w.state = "correct"
-            elif p <= LOW:
-                self._lows[i] = self._lows.get(i, 0) + 1
-                if self._lows[i] >= 2:
-                    w.state = "wrong"
-                elif said + 1 >= MIN_WORDS:
-                    w.state = "likely_wrong"
-            elif w.state == "likely_wrong" and p >= 0.5:
-                w.state = "pending"
+        open_ = [i for i in range(said + 1) if not R.words[i].correct]
+        if any(probs[i] <= LOW and probs[j] <= LOW for i, j in zip(open_, open_[1:]) if j == i + 1):
+            return                               # two low words in a row: more likely a stumble than two mistakes
+        for i in open_:
+            if probs[i] >= (CORRECT_NOW if i == said else CORRECT):
+                R.words[i].correct = True

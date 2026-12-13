@@ -5,10 +5,10 @@ Each release has full notes, with the measurements behind every change, on the
 
 ## Unreleased
 
-- Experimental: `Scorer.live(text)` scores a reading while the speaker is still talking. On unseen
-  learner recordings 79 % of the words are shown as correct about 0.4 s after they end, and 0.4 % of
-  those are wrong at the end; a mistake is signalled while speaking about a third of the time
-  (`docs/LIVE.md`, `results/live.md`). Python only.
+- Experimental: `Scorer.live(text)` marks words as correct while the speaker is still reading. On
+  learners in six languages 78 to 94 % of the words are marked about 0.4 s after they end, and 0.2 to
+  1.2 % of those are wrong at the end. Mistakes come with the final result (`docs/LIVE.md`,
+  `results/live.md`). Python only.
 
 ## 1.3.1 (2026-12-12)
 

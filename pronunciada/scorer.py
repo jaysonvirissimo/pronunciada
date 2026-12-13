@@ -736,7 +736,7 @@ class Scorer:
 
     def live(self, text, *, sample_rate: int = 16000, interval: float | None = None, budget: float | None = None):
         """Experimental: a `LiveScorer` for one reading of `text`, fed audio while the speaker talks
-        (`feed(samples)` gives each word's state so far, `finish()` the normal result). pronunciada/live.py,
+        (`feed(samples)` marks the words said well so far, `finish()` gives the normal result). pronunciada/live.py,
         docs/LIVE.md."""
         from . import live as L
 

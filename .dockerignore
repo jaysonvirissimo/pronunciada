@@ -1,0 +1,9 @@
+# The image is built from the package alone.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!pronunciada
+**/__pycache__
+**/*.pyc

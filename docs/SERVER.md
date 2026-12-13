@@ -105,4 +105,24 @@ checked against a recorded SHA-256 and retried twice; nothing else is fetched at
   traceback go to the server's own output. A model that is missing and cannot be downloaded is a 503.
 - **Slow clients:** a connection that sends nothing for 60 seconds is closed.
 
+## Container image
+
+Each release from the one after 1.3.1 is also published as an image of this server with all ten
+languages and the speech model inside, for linux/amd64 and linux/arm64. Nothing is downloaded when it
+starts and it needs no network access.
+
+```
+docker run --rm -p 127.0.0.1:8765:8765 ghcr.io/moglearn/pronunciada
+curl localhost:8765/healthz
+```
+
+Arguments after the image name replace `serve --host 0.0.0.0 --port 8765`, so
+`... ghcr.io/moglearn/pronunciada serve --host 0.0.0.0 --azure-compat` adds the Azure path. The
+server runs as an unprivileged user and works on a read-only file system (`--read-only --tmpfs /tmp`).
+It is about 240 MB to download. Each language loads on its first request and stays loaded; with four
+languages in use the container held about 900 MB of memory. As above, it has no authentication:
+keep the port on `127.0.0.1` or behind a gateway.
+
+To build it yourself from a checkout: `docker build -t pronunciada .`
+
 All settings: [SETTINGS.md](SETTINGS.md).

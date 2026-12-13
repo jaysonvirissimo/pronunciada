@@ -9,6 +9,9 @@ Each release has full notes, with the measurements behind every change, on the
   learners in six languages 78 to 94 % of the words are marked about 0.4 s after they end, and 0.2 to
   1.2 % of those are wrong at the end. Mistakes come with the final result (`docs/LIVE.md`,
   `results/live.md`). Python only.
+- The scoring server as a container image, `ghcr.io/moglearn/pronunciada`, with the model inside
+  (`docs/SERVER.md`).
+- `pronunciada` on npm: the C++ core for browsers and Node (`cpp/npm`).
 
 ## 1.3.1 (2026-12-12)
 

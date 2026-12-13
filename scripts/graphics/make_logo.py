@@ -5,7 +5,7 @@
 The mark is three squares in a column with the middle one stepped out of line, touching the other two at its corners: the one sound
 that is off, which is what the scorer exists to find. One flat color. The lettering is Geist at weight 560 with tightened
 spacing. Outputs, in docs/assets/: logo-light.svg and logo-dark.svg (mark and name, for light
-and dark backgrounds), logo-mark.svg (the mark alone) and avatar.png (the mark on a dark tile,
+and dark backgrounds), logo-mark.svg (the mark alone) and avatar.png (the mark on a white tile,
 for a profile picture). In site/assets/: logo-light.svg, logo-dark.svg, favicon.svg and
 apple-touch-icon.png.
 """
@@ -72,12 +72,13 @@ def wordmark(color: str, with_mark: bool = True) -> str:
             f'role="img" aria-label="Pronunciada">{sign}<g fill="{color}" transform="translate({shift:.0f} 0)">{paths}</g></svg>\n')
 
 
-def tile(background: str | None = "#0b0b0c", size: int = 100, big: bool = False) -> str:
-    """The mark alone: on a rounded dark tile (favicon, profile picture) or, with background=None, in black.
-    big: the larger mark used for site icons, which search results show at about 18 px inside a circle; it
-    still fits inside the circle inscribed in the tile."""
-    color = "#fff" if background else "#000"
-    shapes, w = mark((0.62 if big else 0.56) * size, color)
+TILE = 0.74            # height of the mark on a square tile, as a share of the side; its corners stay inside the inscribed circle
+
+
+def tile(background: str | None = "#ffffff", size: int = 100) -> str:
+    """The mark alone, in black: on a white rounded tile (favicon, profile picture) or, with background=None, bare.
+    Sites and search results crop the tile to a circle; at TILE the mark still fits inside it."""
+    shapes, w = mark(TILE * size, "#000")
     back = f'<rect width="{size}" height="{size}" rx="{0.24 * size:.0f}" fill="{background}"/>' if background else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="Pronunciada">{back}'
             f'<g transform="translate({(size - w) / 2:.1f} {size / 2})">{shapes}</g></svg>\n')
@@ -90,14 +91,14 @@ if __name__ == "__main__":
         (folder / "logo-light.svg").write_text(wordmark("#000000"), encoding="utf-8")
         (folder / "logo-dark.svg").write_text(wordmark("#ffffff"), encoding="utf-8")
     (docs / "logo-mark.svg").write_text(tile(None), encoding="utf-8")
-    (site / "favicon.svg").write_text(tile(big=True), encoding="utf-8")
-    square = "<!doctype html><html><body style='margin:0;background:#0b0b0c'>" + tile().replace("<svg ", "<svg width='256' height='256' ") + "</body></html>"
+    (site / "favicon.svg").write_text(tile(), encoding="utf-8")
+    square = "<!doctype html><html><body style='margin:0;background:#ffffff'>" + tile().replace("<svg ", "<svg width='256' height='256' ") + "</body></html>"
     render(square, docs / "avatar.png", 256, 256, scale=2)
 
     def icon(px: int, out):
         """The site icon as an opaque square PNG of px x px: iOS and search engines round or crop it themselves."""
-        page = ("<!doctype html><html><body style='margin:0;background:#0b0b0c'>"
-                + tile(big=True).replace("<svg ", f"<svg width='{px}' height='{px}' ") + "</body></html>")
+        page = ("<!doctype html><html><body style='margin:0;background:#ffffff'>"
+                + tile().replace("<svg ", f"<svg width='{px}' height='{px}' ") + "</body></html>")
         render(page, out, px, px, scale=1)
 
     icon(180, site / "apple-touch-icon.png")

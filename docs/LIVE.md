@@ -37,8 +37,22 @@ learner recordings under 1 % of the words shown as `correct` were wrong at the e
 signalled while the speaker talks about a third of the time; the others are in the last two words
 or need the rest of the sentence, and arrive with `finish()`.
 
-A sensible display: color a word green on `correct`, give it a soft mark on `likely_wrong`, and
-keep the red mark for `wrong` and for the final result.
+## Recommended display: green live, mistakes at the end
+
+Show `correct` as it arrives and nothing else while the speaker talks. Leave every other word plain,
+and color the mistakes from the result of `finish()`.
+
+```python
+state = live.feed(chunk)
+green = [w.state == "correct" for w in state.words]     # show these now
+...
+result = live.finish()                                   # then color mistakes from result.words
+```
+
+This uses the part that is measured to hold: on unseen learner recordings 0.4 % of the words shown
+as `correct` were wrong at the end. `likely_wrong`, `wrong` and `lost` are less reliable (see
+below and the results page) and are best left out of what the learner sees. With this display a
+restart shows nothing false: some words stay plain until the final result.
 
 ## What it assumes
 

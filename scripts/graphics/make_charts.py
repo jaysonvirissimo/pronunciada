@@ -2,7 +2,7 @@
 
     python scripts/graphics/make_charts.py
 
-Outputs docs/assets/chart-overall-119.png, chart-headtohead-119-2.png, chart-detection-1-1-7.png, chart-speed-1-1-7.png, chart-cost.png and chart-azure-52-2.png (920 px wide,
+Outputs docs/assets/chart-overall-119.png, chart-headtohead-119-3.png, chart-detection-1-1-7.png, chart-speed-1-1-7.png, chart-cost.png and chart-azure-52-3.png (920 px wide,
 2x, so the lettering stays readable at README width). Every number is read from the scoreboard tables, which `python -m bench.scoreboard`
 generates from results/tables/*.json, so the charts cannot drift from the published results.
 """
@@ -95,7 +95,7 @@ CSS = f"""
 body{{background:{INK};color:#fff;font-family:'Geist',sans-serif;-webkit-font-smoothing:antialiased}}
 .head{{display:flex;align-items:center;justify-content:space-between;padding:36px 40px 0}}
 .title{{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:500;letter-spacing:-.02em}}
-.title svg{{height:17.5px;display:block}}
+.title svg{{height:19.6px;display:block}}
 .title span{{color:{DIM};font-weight:400}}
 .legend{{display:flex;gap:22px;font-size:14px;color:{DIM}}}
 .legend i{{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px;vertical-align:-1px}}
@@ -326,7 +326,7 @@ if __name__ == "__main__":
                 f"All {tot[0]} comparisons on the benchmark page, each one measure on one test of real learner speech: {tot[1]} "
                 f"significantly ahead, {tot[2]} not significantly different, {tot[3]} significantly behind (paired tests, p &lt; 0.05).",
                 legend=((OURS, "Pronunciada significantly ahead"), (THEIRS, "No significant difference"), (BEHIND, "Other system significantly ahead"))),
-           out / "chart-headtohead-119-2.png", W, 36 + 26 + 34 + 26 + len(st) * 38 + 8 + 96)
+           out / "chart-headtohead-119-3.png", W, 36 + 26 + 34 + 26 + len(st) * 38 + 8 + 96)
     ours, azure, clip = speed()
     render(page(f"Time to score a {clip:.0f}-second recording", speed_bars(ours, azure),
                 f"Lower is better. Medians over English FLEURS test recordings of about {clip:.0f} seconds. Pronunciada ran on the laptop with "
@@ -345,5 +345,5 @@ if __name__ == "__main__":
                 f"ahead, {total[2]} not significantly different, {total[3]} significantly behind (paired tests, p &lt; 0.05). "
                 "Learner speech with expert marks exists for English and Mandarin only; the other languages use native speech with altered prompts and Common Voice.",
                 legend=((OURS, "Pronunciada significantly ahead"), (THEIRS, "No significant difference"), (BEHIND, "Azure significantly ahead"))),
-           out / "chart-azure-52-2.png", W, 36 + 26 + 34 + 26 + len(t) * 38 + 8 + 112)
-    print("wrote chart-overall-119.png, chart-headtohead-119-2.png, chart-detection-1-1-7.png, chart-speed-1-1-7.png, chart-cost.png, chart-azure-52-2.png")
+           out / "chart-azure-52-3.png", W, 36 + 26 + 34 + 26 + len(t) * 38 + 8 + 112)
+    print("wrote chart-overall-119.png, chart-headtohead-119-3.png, chart-detection-1-1-7.png, chart-speed-1-1-7.png, chart-cost.png, chart-azure-52-3.png")

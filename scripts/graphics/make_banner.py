@@ -4,7 +4,7 @@
 
 The diagram is real output: the waveform of site/samples/en-learner-1.mp3 cut at the word
 boundaries in site/samples/en-learner-1.json, with each word's acceptance probability. Words
-below 0.5 are boxed. Outputs docs/assets/banner-52mb-2.jpg (1200x400) and docs/assets/social.jpg
+below 0.5 are boxed. Outputs docs/assets/banner-52mb-3.jpg (1200x400) and docs/assets/social.jpg
 (1280x640) at 2x, and the plain gradient site/assets/gradient.jpg.
 """
 from __future__ import annotations
@@ -90,7 +90,7 @@ body{background:#05070b;color:#fff;font-family:'Geist',sans-serif;-webkit-font-s
 .bg i{position:absolute;border-radius:50%;filter:blur(110px)}
 .grain{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:overlay;opacity:.55}
 .frame{position:absolute;inset:0;display:flex}
-.mark{position:absolute;left:56px;top:48px;height:24px}
+.mark{position:absolute;left:56px;top:45px;height:26.8px}
 .mark svg{height:100%;display:block}
 h1{font-weight:300;letter-spacing:-.035em;line-height:1.02}
 h1 span{display:block;color:rgba(255,255,255,.62)}
@@ -135,6 +135,6 @@ def backdrop() -> str:
 if __name__ == "__main__":
     render(backdrop(), ROOT / "site/assets/gradient.jpg", 1536, 520, scale=1)
 
-    render(banner(), ROOT / "docs/assets/banner-52mb-2.jpg", 1200, 400)
+    render(banner(), ROOT / "docs/assets/banner-52mb-3.jpg", 1200, 400)
     render(social(), ROOT / "docs/assets/social.jpg", 1280, 640)
-    print("wrote docs/assets/banner-52mb-2.jpg and docs/assets/social.jpg")
+    print("wrote docs/assets/banner-52mb-3.jpg and docs/assets/social.jpg")

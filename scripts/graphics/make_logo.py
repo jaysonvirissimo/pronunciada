@@ -45,6 +45,7 @@ def outline(text: str, weight: float = WEIGHT, tracking: float = TRACKING):
     return "".join(parts), x, ext.ascender, -ext.descender, upem
 
 
+MARK = 1.05            # height of the mark beside the name, in em: about one and a half times the capitals
 SHAPE = (0.5, None, 1.0, 0.72, 0.4)        # the earlier waveform mark; the archived film script still reads it
 def mark(height: float, color: str) -> tuple[str, float]:
     """The mark centered on y = 0 with its left edge at x = 0. Returns (svg, width).
@@ -60,11 +61,13 @@ def wordmark(color: str, with_mark: bool = True) -> str:
     paths, width, asc, desc, upem = outline("Pronunciada")
     cap = 0.72 * upem                      # trim to cap height plus descender of the "p"
     top, bottom = cap + 0.06 * upem, 0.24 * upem
+    if with_mark:                          # the mark stands taller than the lettering, so the frame grows upward
+        top = cap / 2 + (MARK / 2 + 0.015) * upem
     sign, shift = "", 0.0
     if with_mark:
-        shapes, w = mark(0.86 * upem, color)
+        shapes, w = mark(MARK * upem, color)
         sign = f'<g transform="translate(0 {-cap / 2:.0f})">{shapes}</g>'
-        shift = w + 0.26 * upem
+        shift = w + 0.27 * upem
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {-top:.0f} {width + shift:.0f} {top + bottom:.0f}" '
             f'role="img" aria-label="Pronunciada">{sign}<g fill="{color}" transform="translate({shift:.0f} 0)">{paths}</g></svg>\n')
 

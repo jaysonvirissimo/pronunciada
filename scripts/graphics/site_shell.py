@@ -47,7 +47,7 @@ def footer(prefix: str = "", art: str | None = None) -> str:
     art = f"{prefix}assets/" if art is None else art
     return f"""<footer>
   <div class="f-top">
-    <img src="{art}logo-light.svg" alt="Pronunciada" height="17">
+    <img src="{art}logo-light.svg" alt="Pronunciada" height="19">
     <nav aria-label="Footer">
       <a href="{prefix}benchmarks/">Benchmarks</a>
       <a href="{prefix}samples/">Samples</a>

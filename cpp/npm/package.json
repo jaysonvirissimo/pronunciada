@@ -44,7 +44,7 @@
   "bugs": "https://github.com/moglearn/pronunciada/issues",
   "license": "Apache-2.0",
   "scripts": {
-    "prepack": "cp ../../LICENSE ../../NOTICE . && cp ../build-wasm-simd/wasm/pronunciada-module.mjs ../build-wasm-simd/wasm/pronunciada-module.wasm .",
+    "prepack": "cp ../../LICENSE ../../NOTICE . && cp ../build-wasm-simd/wasm/pronunciada-module.mjs ../build-wasm-simd/wasm/pronunciada-module.wasm . && node scrub.mjs pronunciada-module.wasm",
     "test": "node test/node.mjs"
   }
 }

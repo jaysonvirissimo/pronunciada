@@ -72,6 +72,36 @@ target_link_options(pronunciada-wasm-main PRIVATE
   "-sEXPORTED_RUNTIME_METHODS=['ccall','stringToUTF8','lengthBytesUTF8','UTF8ToString','HEAPF32','HEAPU8','FS']"
 )
 
+# The same module as an ES module with a factory function, for the npm package
+# (cpp/npm): `import createPronunciadaModule from "./pronunciada-module.mjs"`.
+add_executable(pronunciada-module pronunciada-wasm-main.cc)
+target_link_libraries(pronunciada-module pronunciada-c-api)
+set_target_properties(pronunciada-module PROPERTIES SUFFIX ".mjs")
+if(PRONUNCIADA_WASM_EXCEPTIONS)
+  target_compile_options(pronunciada-module PRIVATE ${PRONUNCIADA_WASM_EXCEPTIONS})
+  target_link_options(pronunciada-module PRIVATE ${PRONUNCIADA_WASM_EXCEPTIONS})
+endif()
+target_link_options(pronunciada-module PRIVATE
+  -sMODULARIZE=1
+  -sEXPORT_ES6=1
+  -sEXPORT_NAME=createPronunciadaModule
+  -sENVIRONMENT=web,worker,node
+  -sINITIAL_MEMORY=${PRONUNCIADA_WASM_INITIAL_MEMORY}
+  -sALLOW_MEMORY_GROWTH=1
+  -sMAXIMUM_MEMORY=2GB
+  -sSTACK_SIZE=10485760
+  "-sEXPORTED_FUNCTIONS=[_malloc,_free,${all_exported_functions}]"
+  "-sEXPORTED_RUNTIME_METHODS=['stringToUTF8','lengthBytesUTF8','UTF8ToString','HEAPF32','HEAPU8']"
+)
+
+install(
+  FILES
+    "$<TARGET_FILE_DIR:pronunciada-module>/pronunciada-module.mjs"
+    "$<TARGET_FILE_DIR:pronunciada-module>/pronunciada-module.wasm"
+  DESTINATION
+    bin/npm
+)
+
 install(
   FILES
     "$<TARGET_FILE_DIR:pronunciada-wasm-main>/pronunciada-wasm-main.js"

@@ -1,0 +1,30 @@
+export declare const LANGUAGES: readonly string[];
+export declare const FILES: string;
+
+export interface ScorerOptions {
+  /** One of LANGUAGES. Required unless `bundle` is given as bytes. */
+  lang?: string;
+  /** URL or bytes of the speech model (52 MB). Default: FILES + "model.onnx". */
+  model?: string | Uint8Array | ArrayBuffer;
+  /** URL or bytes of the language file (3 to 11 MB). Default: FILES + "pronunciada-<lang>.bin". */
+  bundle?: string | Uint8Array | ArrayBuffer;
+  /** Threads for the speech model. Default 1; more needs a cross-origin isolated page. */
+  threads?: number;
+  onProgress?: (p: { url: string; loaded: number; total: number }) => void;
+  /** Where pronunciada-module.wasm is, if your bundler moves it. */
+  locateFile?: (name: string) => string;
+}
+
+export interface PhoneScore { ipa: string; prob: number; start: number; end: number; [key: string]: unknown }
+export interface WordScore { text: string; prob: number; start: number; end: number; phones: PhoneScore[]; [key: string]: unknown }
+export interface SentenceScore { prob: number; words: WordScore[]; [key: string]: unknown }
+
+export interface Scorer {
+  readonly language: string;
+  /** samples: mono, 16 kHz, in [-1, 1]. target: the output of pronunciada.core.phones_for in Python. */
+  score(samples: Float32Array, target: object | string, strictness?: number): SentenceScore;
+  free(): void;
+}
+
+export declare function createScorer(options?: ScorerOptions): Promise<Scorer>;
+export declare function to16k(audioBuffer: AudioBuffer): Promise<Float32Array>;

@@ -44,6 +44,17 @@ sentence probability, and per word and per sound a probability with start and en
 `pronunciada/c-api/c-api.h` is the C API (create a scorer, score samples against a target, free the
 result). `python-api-examples/score.py` calls it through ctypes.
 
+## npm package
+
+`npm/` is the `pronunciada` package for browsers and Node. Its module is the `pronunciada-module`
+target of the WebAssembly build:
+
+```bash
+./build-wasm-simd.sh                      # builds pronunciada-module.mjs and .wasm with the rest
+cd npm && npm pack                        # copies them in (prepack) and makes the tarball
+node test/node.mjs <folder>               # folder with model.onnx, models/pronunciada-<lang>.bin, samples/<lang>.wav and .target.json
+```
+
 ## Errors and limits
 
 - No exception leaves the C interface. `PronunciadaCreateScorer` returns NULL and prints the reason;

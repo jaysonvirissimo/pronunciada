@@ -1,0 +1,50 @@
+{
+  "name": "pronunciada",
+  "version": "1.3.1",
+  "description": "Pronunciation scoring in the browser and Node: per sound, word and sentence, 10 languages, 52 MB model, runs on the device",
+  "type": "module",
+  "main": "./index.mjs",
+  "module": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./pronunciada-module.wasm": "./pronunciada-module.wasm"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "pronunciada-module.mjs",
+    "pronunciada-module.wasm",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "pronunciation",
+    "pronunciation-assessment",
+    "speech",
+    "language-learning",
+    "webassembly",
+    "onnx",
+    "on-device"
+  ],
+  "homepage": "https://pronunciada.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moglearn/pronunciada.git",
+    "directory": "cpp/npm"
+  },
+  "bugs": "https://github.com/moglearn/pronunciada/issues",
+  "license": "Apache-2.0",
+  "scripts": {
+    "prepack": "cp ../../LICENSE ../../NOTICE . && cp ../build-wasm-simd/wasm/pronunciada-module.mjs ../build-wasm-simd/wasm/pronunciada-module.wasm .",
+    "test": "node test/node.mjs"
+  }
+}

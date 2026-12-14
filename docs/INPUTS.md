@@ -107,8 +107,10 @@ Measured in [results/robustness_2026-12.md](../results/robustness_2026-12.md).
 
 ## Other arguments
 
-- `lang`: a code such as `en`, `en-US`, `zh-CN`, `pt-BR`; an unknown one raises `ValueError`
-  listing the supported languages.
+- `lang`: a code such as `en`, `en-US`, `zh-CN`, `pt-BR`. A region falls back to its language
+  (`es-ES`, `fr-CA`), except one that is a different language to the ear: `zh-HK` (Cantonese) is
+  refused. `ipa` means the text is the pronunciation written in IPA, for any language
+  ([LANGUAGES.md](LANGUAGES.md)). An unknown code raises `ValueError` listing the supported ones.
 - `strictness`: 0 (lenient) to 1 (strict).
 
 ## Servers

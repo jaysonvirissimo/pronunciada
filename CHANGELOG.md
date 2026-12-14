@@ -12,6 +12,23 @@ Each release has full notes, with the measurements behind every change, on the
 - The scoring server as a container image, `ghcr.io/moglearn/pronunciada`, with the model inside
   (`docs/SERVER.md`).
 - `pronunciada` on npm: the C++ core for browsers and Node (`cpp/npm`).
+- `lang="ipa"`: score a pronunciation written in IPA, for any language or for a name in one of the
+  ten. It uses models that are not fitted to the language and gives sounds, words and sentence
+  scores only. Measured on the ten core languages with their own dictionaries writing the IPA, it
+  catches 38 to 83 % of planted wrong words where the core scorers catch 75 to 87 %
+  (`docs/LANGUAGES.md`, `results/ipa_tier.md`). `pronunciada.phones_from_ipa()` builds a target
+  from IPA, also for a core language. `result.tier` is `"core"` or `"ipa"`. Python only.
+- Fixed: a region code the table did not list (`es-ES`, `en-AU`, `fr-CA`, `pt-PT`) raised in the
+  Python API; it now falls back to its language. The server read `zh-HK` as Mandarin; it is now
+  refused everywhere.
+- Fixed: a malformed target (a missing key, a wrong type, a NaN prior) raised `KeyError` or
+  `TypeError` from inside the scorer; it now raises a `ValueError` that names the problem. A
+  sample rate that is not exactly 16000 is refused by `score_phones`.
+- Fixed: the server answered 400 instead of 501 when a language's optional package failed to
+  import during scoring.
+- Fixed: `Scorer.live()` accepts only a sensible sample rate, interval and budget, and its cache
+  of log-probabilities no longer grows past `cache_size`. `contrast()` checks the types of its
+  arguments.
 
 ## 1.3.1 (2026-12-12)
 

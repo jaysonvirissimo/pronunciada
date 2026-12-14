@@ -45,7 +45,7 @@ def __getattr__(name):
         from . import acoustic
 
         return acoustic.ModelDownloadError
-    if name in ("score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin"):  # pronunciada.core
+    if name in ("score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin", "phones_from_ipa"):  # .core
         from . import core
 
         return getattr(core, name)
@@ -53,6 +53,7 @@ def __getattr__(name):
 
 
 __all__ = ["Scorer", "score", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
+           "phones_from_ipa",
            "SentenceResult", "WordResult", "SyllableResult",
            "PhoneResult", "TimingResult", "WordTiming", "SoundTiming",
            "Reference", "AudioError", "ModelDownloadError", "__version__"]

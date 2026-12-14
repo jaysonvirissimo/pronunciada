@@ -1,4 +1,4 @@
-"""Supported languages and the optional extras their text front-ends need (no model load).
+"""Supported languages in their three tiers and what their text front-ends need (no model load).
 
     from pronunciada.languages import languages
     languages()   # [{"code": "zh", "name": "Mandarin Chinese", "extra": "zh", "ready": True, ...}, ...]
@@ -22,12 +22,18 @@ def _installed(mod: str) -> bool:
         return False
 
 
-def languages() -> list[dict]:
+def languages(tier: str | None = None) -> list[dict]:
+    """Every language, then "ipa". tier: only "core" or "ipa" (docs/LANGUAGES.md). "ready" is
+    False when the text front-end lacks a pip extra ("missing")."""
+    from .text.base import IPA
+
     out = []
     for code, aliases in LANGS.items():
         extra, mods = EXTRAS.get(code, (None, ()))
         missing = [m for m in mods if not _installed(m)]
-        out.append({"code": code, "name": NAMES.get(code, code), "extra": extra,
+        out.append({"code": code, "name": NAMES.get(code, code), "tier": "core", "extra": extra,
                     "install": f"pip install 'pronunciada[{extra}]'" if extra else None,
                     "ready": not missing, "missing": missing, "aliases": list(aliases)})
-    return out
+    out.append({"code": IPA, "name": "any language, written in IPA", "tier": "ipa", "extra": None, "install": None,
+                "ready": True, "missing": [], "aliases": ["ipa", "und"]})
+    return [x for x in out if tier is None or x["tier"] == tier]

@@ -31,7 +31,7 @@ or form fields:
 | field | default | |
 |---|---|---|
 | `text` | required | the expected text |
-| `lang` | `en` | code or alias; a locale such as `en-US` or `es-ES` falls back to its language |
+| `lang` | `en` | code or alias; a locale such as `en-US` or `es-ES` falls back to its language, `zh-HK` (Cantonese) is refused with 400; `ipa` when `text` is the pronunciation in IPA ([LANGUAGES.md](LANGUAGES.md)) |
 | `strictness` | 0.5 | 0 … 1 |
 
 Audio: anything libsndfile reads (WAV, FLAC, OGG), any sample rate, mono or stereo.

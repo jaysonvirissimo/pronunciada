@@ -13,7 +13,8 @@
   "fr": -0.548873,
   "de": 0.908746,
   "pt": 0.697079,
-  "ru": 0.0
+  "ru": 0.0,
+  "_generic": 0.0
  },
  "universal_trained_on": "so762",
  "files_kb": {
@@ -61,7 +62,8 @@
   "ko": "sentence_r4",
   "pt": "sentence_r4",
   "ru": "sentence_r4",
-  "zh": "sentence_r4"
+  "zh": "sentence_r4",
+  "_generic": "sentence_r4"
  },
  "sentence_head": {
   "en": {
@@ -84,7 +86,8 @@
   "fr": "word_reg_r6",
   "de": "word_reg_r6",
   "pt": "word_reg_r6",
-  "ru": "word_reg_r6"
+  "ru": "word_reg_r6",
+  "_generic": "word_reg_r6"
  },
  "word_score_model_note": "round 6: reported 0-10 word score with word-pooled ZIPA stack-1 activations (bench/calib/train_word_emb.py) for the listed languages; the others keep word_reg.npz (native FLEURS-validation median dropped by more than 0.3, bench/calib/native_word_check.py)",
  "bias_note": "ru: chosen on FLEURS-ru validation by the detection-aware rule of bench/calib/bias_grid.py (highest dev near-swap AUC with native / planted-error / stress guards vs round 7): +0.60 in round 8, 0.0 in round 10 (round-10 stress lexicon, round-8 adapter); the other languages keep the finalize rule (median native logit = English)",
@@ -142,5 +145,6 @@
  "sound_rank_model": {
   "en": "sound_E2_rank"
  },
- "sound_rank_model_note": "English: a head on the sound_E2 inputs for \"the experts' score is below 2\"; the reported 0-2 sound score is (blend + weight * 2 * (1 - P)) / (1 + weight), weight in the model's meta (bench/calib/train_sound_rank.py, results/tables/calib_sound_rank.json). The word and sentence scores read the blend without it. PRONUNCIADA_SOUND_RANK=0 turns it off."
+ "sound_rank_model_note": "English: a head on the sound_E2 inputs for \"the experts' score is below 2\"; the reported 0-2 sound score is (blend + weight * 2 * (1 - P)) / (1 + weight), weight in the model's meta (bench/calib/train_sound_rank.py, results/tables/calib_sound_rank.json). The word and sentence scores read the blend without it. PRONUNCIADA_SOUND_RANK=0 turns it off.",
+ "generic_note": "_generic: lang='ipa' (docs/LANGUAGES.md), which has no language data: no adapter, no native statistics, the universal sound model, the sentence and word-score models every core language but English uses"
 }

@@ -173,6 +173,10 @@ class SentenceResult:
     # 0-1 probability that the speaker sounds native (pronunciada.nativeness); None when it is
     # switched off or the language has no reference. It does not rank learners among themselves
     nativeness: float | None = None
+    # how much the language is backed (docs/LANGUAGES.md): "core" = its own lexicon, adapter and
+    # calibration; "ipa" = the caller's IPA, universal models, not calibrated for the language.
+    tier: str = "core"
+
     def contrast(self, word_index: int, phone_index: int, against: str | None = None) -> dict:
         """Strict two-way check of one sound: "was it the expected sound or `against`?"
         (pronunciada.contrast.contrast). Without `against`, the most likely other sound of the

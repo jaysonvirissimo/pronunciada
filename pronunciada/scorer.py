@@ -35,6 +35,9 @@ MIN_AUDIO_S = 0.25
 # recording is refused before the model runs. PRONUNCIADA_MAX_AUDIO_S sets another limit; 0 = none.
 MAX_AUDIO_S = 120.0
 SILENCE_PEAK = 1e-4
+GENERIC = "_generic"      # config.json key of the languages without data of their own
+_GENERIC_AM: dict = {}    # their acoustic model, shared (see Scorer.__init__)
+_GENERIC_AM_LOCK = threading.Lock()
 
 
 UTT_CTX = ("u_ss_mean", "u_ss_min", "u_ss_p10", "u_ss_below15", "u_ss_below10", "u_pstr_mean", "u_pstr_min",
@@ -83,10 +86,14 @@ class Scorer:
                  audio_check: bool = True, length: bool = True, frontend: bool = True):
         from .acoustic import AcousticModel
         from .adapter import Adapter
-        from .text.base import normalize_lang
+        from .text.base import normalize_lang, tier as lang_tier
         from .variants import NativeStats
 
         self.lang = normalize_lang(lang)
+        # "core": the language's own adapter, native statistics and calibration. "ipa" has
+        # none: the universal models, read under the config key GENERIC (docs/LANGUAGES.md)
+        self.tier = lang_tier(self.lang)
+        ck = self.lang if self.tier == "core" else GENERIC
         self.strictness = float(strictness)
         # frontend=False (pronunciada.core.score_phones): no text front-end is loaded; score() then
         # takes a ready Reference only
@@ -109,7 +116,7 @@ class Scorer:
         # sentence calibrator (round 5): per-language choice in config "sentence_model"
         # ({lang: packaged name}, default "sentence"); round-5 models also read the delivery
         # features of pronunciada.delivery (+ a projection of pooled encoder activations)
-        self.sentence_name = cfg.get("sentence_model", {}).get(self.lang, "sentence")
+        self.sentence_name = cfg.get("sentence_model", {}).get(ck, "sentence")
         # round 19: a newer sentence model per language (config "sentence_head"; English:
         # sentence_r19, delivery + F0 inputs + std-pooled activations of every encoder stack);
         # PRONUNCIADA_SENTENCE_HEAD=0 keeps the "sentence_model" choice
@@ -149,7 +156,7 @@ class Scorer:
         # reported 0-10 word score (round 6): per-language choice in config "word_score_model";
         # reads the word-pooled ZIPA stack-1 activations. The sentence level keeps reading the
         # round-2 word regression (word_reg.npz), so sentence inputs do not change.
-        ws_name = cfg.get("word_score_model", {}).get(self.lang)
+        ws_name = cfg.get("word_score_model", {}).get(ck)
         from pathlib import Path as _Pw
 
         _dw = _Pw(calib_dir) if calib_dir else C.data_dir()
@@ -172,16 +179,28 @@ class Scorer:
             want_emb = sorted(extra_layers)      # round 19: stacks beyond the round-5 outputs
         if want_emb and delivery is True and os.environ.get("PRONUNCIADA_ALL_LAYERS") == "1":
             want_emb = "all"                     # training extraction: every encoder stack
-        self.am = AcousticModel(model, precision, threads, embeddings=want_emb)
+        if self.tier == "core":
+            self.am = AcousticModel(model, precision, threads, embeddings=want_emb)
+        else:
+            # every "ipa" scorer runs the same model with the same outputs: one copy in memory
+            # however many of them a process holds
+            from .acoustic import resolve_precision
+
+            key = (model, resolve_precision(precision), threads, repr(want_emb))
+            with _GENERIC_AM_LOCK:
+                am = _GENERIC_AM.get(key)
+                if am is None:
+                    am = _GENERIC_AM[key] = AcousticModel(model, precision, threads, embeddings=want_emb)
+            self.am = am
         self._word_layers = tuple(sorted(set(
             (["enc1"] if delivery is True else []) + list((self.word_score_proj or {}).get("layers", [])))))
         self.universal_name = cfg["universal_sound_model"]
-        name, bias = C.sound_model_for(self.lang, calib_dir)
+        name, bias = C.sound_model_for(ck, calib_dir)
         if sound_model is not None:
             name = sound_model
-            bias = float(cfg.get("bias", {}).get(self.lang, 0.0)) if name == self.universal_name else 0.0
+            bias = float(cfg.get("bias", {}).get(ck, 0.0)) if name == self.universal_name else 0.0
         self.sound_name, self.sound_bias = name, bias
-        self.universal_bias = float(cfg.get("bias", {}).get(self.lang, 0.0))
+        self.universal_bias = float(cfg.get("bias", {}).get(ck, 0.0))
         self.sound = C.load_level(name, calib_dir)
         # round 12b: a "detail" sound model (config "sound_detail_model", English: sound_E, which
         # also reads per-sound ZIPA-layer inputs, pronunciada/sound_emb.py) gives the reported 0-2
@@ -287,7 +306,7 @@ class Scorer:
         self.contrast_word = _CW.params(self.lang)
         from . import word_lang as _WL                     # round 19: per-language word recalibration
 
-        self.word_lang = _WL.params(self.lang)
+        self.word_lang = _WL.params(ck)            # None for the IPA tier: it has no word shift
         from . import word_lone as _WO                    # a one-word prompt has its own word model
 
         self.word_lone = _WO.params(self.lang)
@@ -1201,7 +1220,7 @@ class Scorer:
                 for x in w.phones:
                     x.length_prob = None
         res = SentenceResult(self.lang, ref.text, sp, s, words, fluency=flu, completeness=comp,
-                             warnings=list(c["warnings"]), scores=scores)
+                             warnings=list(c["warnings"]), scores=scores, tier=self.tier)
         if self.nativeness is not None:
             res.nativeness = self.nativeness.prob(c.get("nativeness_u"))
         res.audio = c.get("audio")

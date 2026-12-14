@@ -271,11 +271,13 @@ def cmd_langs(a) -> int:
     if a.json:
         print(json.dumps(L, ensure_ascii=not sys.stdout.isatty(), indent=1))
         return 0
-    print(f"{'code':<5} {'language':<17} {'needs':<22} status")
+    print(f"{'code':<5} {'language':<29} {'tier':<10} {'needs':<22} status")
     for x in L:
-        need = f"pronunciada[{x['extra']}]" if x["extra"] else "core"
+        need = f"pronunciada[{x['extra']}]" if x["extra"] else "-"
         status = "ready" if x["ready"] else "missing " + ", ".join(x["missing"])
-        print(f"{x['code']:<5} {x['name']:<17} {need:<22} {status}")
+        print(f"{x['code']:<5} {x['name']:<29} {x['tier']:<10} {need:<22} {status}")
+    print("\ncore: calibrated for the language. "
+          "ipa: you write the pronunciation in IPA. Details: docs/LANGUAGES.md")
     return 0
 
 

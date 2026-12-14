@@ -348,6 +348,11 @@ def contrast(result, word_index: int, phone_index: int, against: str | None = No
     if c is None or c.get("lpa") is None:
         raise ValueError("result has no cached evidence (was it produced by Scorer.score?)")
     ref = c["ref"]
+    for name, v in (("word_index", word_index), ("phone_index", phone_index)):
+        if isinstance(v, bool) or not isinstance(v, (int, np.integer)):
+            raise TypeError(f"{name} must be an int, got {type(v).__name__}")
+    if against is not None and not isinstance(against, str):
+        raise TypeError(f"against must be a sound written in IPA (str), got {type(against).__name__}")
     if not 0 <= word_index < len(ref.words):
         raise IndexError(f"word_index {word_index} out of range")
     p0, p1 = ref.words[word_index].phones

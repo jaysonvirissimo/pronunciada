@@ -158,6 +158,8 @@ You give it a recording and the text the speaker was reading. It returns the pro
 
 `pip install "pronunciada[all]"` installs every language. The Japanese extra adds about 300 MB of dictionaries.
 
+For any other language, or a name or dialect form in one of these, write the pronunciation in IPA and pass `lang="ipa"`. It is scored with models that are not fitted to the language: there is no stress, tone or coaching, and the sound scores are weaker than for the ten languages above ([docs/LANGUAGES.md](docs/LANGUAGES.md)). Python only.
+
 <br>
 
 ## Usage

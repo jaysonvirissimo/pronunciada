@@ -115,7 +115,15 @@ class LiveScorer:
         from .text.ipa import token_ids
         from .types import Reference
 
-        self.scorer, self.sample_rate, self.interval, self.budget = scorer, int(sample_rate), float(interval), float(budget)
+        try:
+            sr, iv, bd = int(sample_rate), float(interval), float(budget)
+        except (TypeError, ValueError):
+            raise ValueError("sample_rate, interval and budget must be numbers") from None
+        if isinstance(sample_rate, bool) or not 1000 <= sr <= 768000 or sr != sample_rate:
+            raise ValueError(f"sample_rate must be a whole number of Hz between 1000 and 768000, got {sample_rate!r}")
+        if not (iv >= 0.0 and iv != float("inf")) or not (bd >= 0.0 and bd != float("inf")):
+            raise ValueError(f"interval and budget must be zero or positive, got {interval!r} and {budget!r}")
+        self.scorer, self.sample_rate, self.interval, self.budget = scorer, sr, iv, bd
         if isinstance(text, Reference):
             self.ref = text
         else:
@@ -241,6 +249,9 @@ class LiveScorer:
             key = hashlib.sha1(x.tobytes()).hexdigest() + f":{len(sc._carriers(x))}"
             with sc._cache_lock:
                 sc._lp_cache[key] = part
+                sc._lp_cache.move_to_end(key)
+                while len(sc._lp_cache) > sc._cache_size:      # as Scorer._posteriors: never more than cache_size
+                    sc._lp_cache.popitem(last=False)
         res = sc.score(x, prefix(self.ref, said))
         probs = [float(w.prob) for w in res.words]
         open_ = [i for i in range(said + 1) if not R.words[i].correct]

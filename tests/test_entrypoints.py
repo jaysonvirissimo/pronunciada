@@ -142,7 +142,8 @@ def test_cli_langs_version_and_errors(capsys, tmp_path):
     assert "zh" in out and "pronunciada[zh]" in out and "ko" in out
     assert main(["langs", "--json"]) == 0
     L = json.loads(capsys.readouterr().out)
-    assert {x["code"] for x in L} == {"en", "zh", "ja", "es", "fr", "de", "it", "pt", "ru", "ko"}
+    assert {x["code"] for x in L if x["tier"] == "core"} == {"en", "zh", "ja", "es", "fr", "de", "it", "pt", "ru", "ko"}
+    assert L[-1]["code"] == "ipa" and {x["tier"] for x in L} == {"core", "ipa"}
     with pytest.raises(SystemExit) as e:
         main(["--version"])
     assert e.value.code == 0 and f"pronunciada {pronunciada.__version__}" in capsys.readouterr().out
@@ -269,7 +270,7 @@ def test_server_native(server):
     st, d = _req(server, "/healthz")
     assert st == 200 and d["status"] == "ok" and d["azure_compat"] is True
     st, d = _req(server, "/v1/languages")
-    assert st == 200 and len(d["languages"]) == 10
+    assert st == 200 and sum(x["tier"] == "core" for x in d["languages"]) == 10
     wav = _wav_bytes()
     st, d = _req(server, "/v1/score?text=hello&lang=en-US&strictness=0.7", wav, {"Content-Type": "audio/wav"})
     assert st == 200 and d["lang"] == "en" and d["strictness"] == 0.7 and "coaching" not in d

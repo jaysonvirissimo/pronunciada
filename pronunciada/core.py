@@ -64,7 +64,7 @@ FORMAT = "pronunciada-target"
 VERSION = 1
 SAMPLE_RATE = 16000
 
-__all__ = ["score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin", "target_from_reference",
+__all__ = ["score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin", "phones_from_ipa", "target_from_reference",
            "reference_from_target", "get_scorer", "FORMAT", "VERSION", "SAMPLE_RATE"]
 
 
@@ -80,6 +80,23 @@ def phones_from_pinyin(reading, text=None, *, sandhi=True) -> dict:
     from .reading import phones_from_pinyin as f
 
     return f(reading, text, sandhi=sandhi)
+
+
+def phones_from_ipa(ipa, text=None, lang="ipa") -> dict:
+    """A target from a pronunciation written in IPA (no dictionary, any language):
+    pronunciada.text.generic.reference_from_ipa. lang="ipa" (the default):
+    scored with the universal models. A core language ("en", "es" ...): scored with that
+    language's models, for a name or a word its dictionary reads differently; stress marks are
+    then kept as stress targets."""
+    from .text.base import LANGS, normalize_lang
+    from .text.generic import reference_from_ipa
+
+    lang = normalize_lang(lang)
+    ref = reference_from_ipa(ipa, lang, text, stress=lang in LANGS and lang in _STRESS_LANGS)
+    return target_from_reference(ref)
+
+
+_STRESS_LANGS = ("en", "es", "de", "it", "pt", "ru")
 
 
 # ----------------------------------------------------------------------------- target <-> Reference
@@ -124,7 +141,7 @@ def _build(lang: str, text: str, warnings, words) -> Reference:
                 tense = ph.get("tense")
                 ref.phones.append(RefPhone(
                     ipa=str(ph["ipa"]), word=wi, syllable=si, is_nucleus=bool(ph.get("nucleus", False)),
-                    alts=[(str(x[0]), float(x[1])) for x in ph.get("alts") or ()],
+                    alts=[_alt(x) for x in ph.get("alts") or ()],
                     tense=None if tense is None else bool(tense), length=ph.get("length")))
             ref.syllables.append(RefSyllable(
                 word=wi, phones=(a, len(ref.phones)), text=str(sy.get("text") or ""),
@@ -135,6 +152,15 @@ def _build(lang: str, text: str, warnings, words) -> Reference:
     return ref
 
 
+def _alt(x) -> tuple[str, float]:
+    if isinstance(x, (str, bytes)) or len(x) != 2:
+        raise ValueError(f"an alternative must be [ipa, log prior], got {x!r}")
+    w = float(x[1])
+    if w != w:
+        raise ValueError(f"the log prior of alternative {x[0]!r} is NaN")
+    return str(x[0]), min(0.0, w)
+
+
 def _opt_int(x):
     return None if x is None else int(x)
 
@@ -143,7 +169,18 @@ def reference_from_target(target, lang: str | None = None) -> Reference:
     """Reference for the scorer from a target (dict or JSON text). Raises ValueError on a malformed
     target or a symbol that is not ZIPA IPA (Reference.validate). The word alternatives are attached
     as `Reference.word_alternatives` ({word index: [one-word References]}), read by pronunciada.r20."""
-    if isinstance(target, (str, bytes)):
+    try:
+        return _reference_from_target(target, lang)
+    except ValueError:
+        raise
+    except (KeyError, IndexError, AttributeError, TypeError) as e:
+        # a list where a dict belongs, a missing key, a span with one number ...
+        raise ValueError(f"malformed target ({type(e).__name__}: {e}); the format is described in "
+                         "pronunciada.core") from None
+
+
+def _reference_from_target(target, lang: str | None = None) -> Reference:
+    if isinstance(target, (str, bytes, bytearray)):
         target = json.loads(target)
     if not isinstance(target, dict) or "words" not in target:
         raise ValueError("target must be a dict with a 'words' list (see pronunciada.core)")
@@ -238,7 +275,8 @@ def score_phones(samples, sample_rate: int, target, lang: str, strictness: float
     A Scorer is not safe to call from several threads at once; use one per thread."""
     import numpy as np
 
-    if int(sample_rate) != SAMPLE_RATE:
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, (int, float, np.integer, np.floating)) \
+            or sample_rate != SAMPLE_RATE:
         raise ValueError(f"sample_rate must be {SAMPLE_RATE} (got {sample_rate}); resample before scoring")
     wav = np.asarray(samples)
     if wav.ndim != 1:

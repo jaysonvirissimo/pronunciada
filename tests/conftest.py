@@ -35,7 +35,9 @@ def _cached(stem: str) -> bool:
 def model_available() -> bool:
     """The default backbone (q4, 52 MB) and the full one (fp32) are in the cache: the download, or the one
     all-outputs file that replaces it (pronunciada.acoustic.backbone_model_file) with its sidecar."""
-    return _cached("model.q4") and _cached("model") and os.path.exists(os.path.join(_model_dir(), "tokens.txt"))
+    # tokens.txt of this model ships inside the package (pronunciada.acoustic.tokens_file): it is not in
+    # the cache of a machine that downloaded the model after 1.1.5, and must not be asked for here
+    return _cached("model.q4") and _cached("model")
 
 
 def pytest_collection_modifyitems(config, items):

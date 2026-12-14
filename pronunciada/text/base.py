@@ -21,19 +21,48 @@ LANGS: dict[str, tuple[str, ...]] = {
 }
 _ALIASES = {a: k for k, v in LANGS.items() for a in v}
 
+# The IPA tier: the prompt is the pronunciation itself, in IPA. Any language, no data of its own
+# (pronunciada/text/generic.py, docs/LANGUAGES.md).
+IPA = "ipa"
+_IPA_ALIASES = ("ipa", "und", "x-ipa", "und-fonipa")
+# a region of a core language that is a different language to the ear
+_NOT_CORE = {"zh-hk": "Cantonese", "zh-mo": "Cantonese", "zh-yue": "Cantonese", "yue": "Cantonese",
+             "wuu": "Wu Chinese", "nan": "Min Nan"}
+
+
+def tier(code: str) -> str:
+    """"core" or "ipa" for a language code (docs/LANGUAGES.md)."""
+    return "ipa" if normalize_lang(code) == IPA else "core"
+
+
+def _unsupported(code) -> ValueError:
+    return ValueError(f"unsupported language {code!r}; supported: {', '.join(sorted(LANGS))}; any other "
+                      "language: lang='ipa' with the pronunciation written in IPA")
+
 
 def normalize_lang(code: str) -> str:
+    """The canonical code of a language, or "ipa". A region the table does not list falls back to
+    its language ("es-ES" -> "es")."""
     if not isinstance(code, str):
         raise ValueError(f"lang must be a language code such as 'en', not {code!r}; supported: {sorted(LANGS)}")
     key = code.strip().lower().replace("_", "-")
-    if key not in _ALIASES:
-        raise ValueError(f"unsupported language {code!r}; supported: {sorted(LANGS)}")
-    return _ALIASES[key]
+    for k in (key, key.split("-")[0]):
+        if k in _NOT_CORE:
+            raise ValueError(f"unsupported language {code!r} ({_NOT_CORE[k]}): it is not Mandarin; "
+                             "pass its pronunciation in IPA with lang='ipa'")
+        if k in _ALIASES:
+            return _ALIASES[k]
+        if k in _IPA_ALIASES:
+            return IPA
+        if not k:
+            break
+    raise _unsupported(code)
 
 
 MAX_TEXT_CHARS = 10000      # a prompt longer than this is refused (a page of text is about 3,000)
 MAX_WORD_LETTERS = 100      # an unbroken run of letters longer than this is not a word
-_SPACED = ("en", "es", "fr", "de", "it", "pt", "ru", "ko")   # languages that put spaces between words
+# languages that put spaces between words
+_SPACED = frozenset(("en", "es", "fr", "de", "it", "pt", "ru", "ko"))
 # characters that are invisible in a text box but split or hide words: zero-width and direction
 # marks, the soft hyphen, the byte-order mark
 _INVISIBLE = dict.fromkeys([0x00AD, 0xFEFF, *range(0x200B, 0x2010), *range(0x202A, 0x202F),
@@ -98,9 +127,14 @@ _CACHE: dict[str, G2P] = {}
 
 
 def get_g2p(lang: str) -> G2P:
-    """Each language lives in pronunciada/text/<code>.py and exposes `build() -> G2P`."""
+    """A core language lives in pronunciada/text/<code>.py and exposes `build() -> G2P`; "ipa"
+    is pronunciada/text/generic.py."""
     code = normalize_lang(lang)
     if code not in _CACHE:
-        mod = importlib.import_module(f"pronunciada.text.{code}")
-        _CACHE[code] = mod.build()
+        if code in LANGS:
+            _CACHE[code] = importlib.import_module(f"pronunciada.text.{code}").build()
+        else:
+            from . import generic
+
+            _CACHE[code] = generic.IpaG2P()
     return _CACHE[code]

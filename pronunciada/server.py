@@ -44,12 +44,9 @@ def _lang(code: str) -> str:
     from .text import normalize_lang
 
     try:
-        return normalize_lang(code)
-    except ValueError:
-        try:
-            return normalize_lang(code.replace("_", "-").split("-")[0])
-        except ValueError as e:
-            raise HTTPError(400, str(e)) from None
+        return normalize_lang(code)          # a region it does not list falls back to the language
+    except ValueError as e:
+        raise HTTPError(400, str(e)) from None
 
 
 def _float(v, name: str, default: float) -> float:
@@ -100,17 +97,23 @@ class App:
             raise HTTPError(400, str(e)) from None
         except Exception as e:                # noqa: BLE001
             raise HTTPError(400, f"could not decode the audio ({type(e).__name__}); send WAV / FLAC / OGG") from None
+        def missing(e):
+            from .languages import EXTRAS
+
+            extra = EXTRAS.get(lang, (None,))[0]
+            if extra:
+                return HTTPError(501, f"{lang} needs an optional package: {e}; pip install 'pronunciada[{extra}]'")
+            return HTTPError(501, f"{lang} cannot be read on this server: {e}")
+
         with self._lock:
             try:
                 sc = self.scorer(lang)
             except ImportError as e:
-                from .languages import EXTRAS
-
-                extra = EXTRAS.get(lang, (None,))[0]
-                hint = f"; pip install 'pronunciada[{extra}]'" if extra else ""
-                raise HTTPError(501, f"{lang} needs an optional package: {e}{hint}") from None
+                raise missing(e) from None
             try:
                 return sc.score((wav, 16000), text, strictness=strictness)
+            except ImportError as e:          # the Scorer was built; its text front-end is what is missing
+                raise missing(e) from None
             except (ValueError, TypeError) as e:
                 raise HTTPError(422, str(e)) from None
 

@@ -59,7 +59,7 @@ Options:
 
 | option | default | |
 |---|---|---|
-| `--lang` | `en` | any code or alias from `pronunciada langs` (`en-US`, `zh-CN`, …) |
+| `--lang` | `en` | any code or alias from `pronunciada langs` (`en-US`, `zh-CN`, …); a region falls back to its language (`es-ES` is `es`) |
 | `--strictness` | 0.5 | 0 lenient … 1 strict |
 | `--json` | off | the full result as JSON (below) |
 | `--no-color` | off | plain text |
@@ -105,13 +105,17 @@ not its folder. From Python: `pronunciada.__main__.diagnose(audio, text, lang)` 
 
 ```
 pronunciada langs
-code  language          needs                  status
-en    English           core                   ready
-zh    Mandarin Chinese  pronunciada[zh]        ready
-ja    Japanese          pronunciada[ja]        ready
-es    Spanish           core                   ready
+code  language                      tier       needs                  status
+en    English                       core       -                      ready
+zh    Mandarin Chinese              core       pronunciada[zh]        ready
+ja    Japanese                      core       pronunciada[ja]        ready
+es    Spanish                       core       -                      ready
 ...
+ipa   any language, written in IPA  ipa        -                      ready
 ```
+
+`tier` is `core` for the ten languages with their own dictionary and calibration and `ipa` for
+`--lang ipa`, where the text is the pronunciation written in IPA ([LANGUAGES.md](LANGUAGES.md)).
 
 `status` says `missing <module>` when the extra is not installed; `--json` gives the same as
 a list of objects (also `pronunciada.languages.languages()`).

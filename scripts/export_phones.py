@@ -187,6 +187,7 @@ def _markdown(d: dict) -> str:
           "| word `char_span` + prompt `text` | word adjacency in the length channel | ja, it, de |",
           "| `warnings` entries `oov:<word>` | German word recalibration (`pronunciada/word_lang.py`) | de |",
           "| word `alternatives` | round-20 word-level second pass (`pronunciada/r20.py`) | es (on by default) |",
+          "| word `uncertain`, `oov` | written by `phones_for`; read by the on-device core for the word probability of numbers, abbreviations and words read by letter rules (Python works them out itself) | all, `oov` de |",
           "", "## Per language", "",
           "Inventory = the canonical phones the front-end produced on FLEURS train prompts. Marks = the",
           "values seen on the example sentences. Examples: syllables separated by ` . `, the nucleus in",

@@ -95,12 +95,6 @@ That is with a careful dictionary transcription. Yours will usually do worse, an
 measures a language outside the ten. Expect the tier to be usable for "this word was not what the
 transcription says" and weaker at "this vowel was slightly off"; treat low sound scores as hints.
 
-Reading ordinary text in other languages with a text-to-IPA program was tried and is not
-offered. With eSpeak NG writing the IPA, 3 of 55 languages met the bar of 90 % of native words
-and sentences accepted and a word AUC of 0.90; most caught between a fifth and a half of the
-planted wrong words, and some rejected most sentences of native speakers. If you generate IPA
-with such a tool, check it on native recordings first.
-
 If you need more for a language, open an issue: a core language needs a pronunciation dictionary
 under a usable license and native recordings.
 

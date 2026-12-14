@@ -177,12 +177,31 @@ void ExactScores(const std::vector<Slot> &slots, const Emissions &em, int32_t V,
 
 enum class FastStatus { kOk, kImpossible, kUnderflow };
 
+// log(sum(exp(x))) of a short list; -inf when every term is -inf
+inline double LseTerms(const double *x, size_t n) {
+  double m = kNegInf;
+  for (size_t i = 0; i != n; ++i) {
+    if (x[i] > m) m = x[i];
+  }
+  if (!(m > kNegInf)) return kNegInf;
+  double s = 0.0;
+  for (size_t i = 0; i != n; ++i) s += std::exp(x[i] - m);
+  return m + std::log(s);
+}
+
 // One scaled forward and one backward pass on the canonical lattice; every
 // slot's variants are stitched from them (see the Python reference).
+//
+// log_mode does the same sums in the log domain (align._forward_backward_log
+// and the log branches of align._fast_scores). It is slower and cannot
+// underflow. The scaled pass loses the paths through a frame when the forward
+// and the backward mass sit on states far apart there, which is what happens
+// when the reference has many words that are not in the audio.
 FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
                       const Emissions &em, int32_t V, double *l_can,
                       std::vector<double> *l_wild, std::vector<double> *l_del,
-                      bool insertion, std::vector<double> *l_ins) {
+                      bool insertion, std::vector<double> *l_ins,
+                      bool log_mode = false) {
   int32_t n = static_cast<int32_t>(slots.size());
   int32_t T = em.T;
   int32_t S = lat.NumStates();
@@ -233,7 +252,7 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
   }
 
   // exp of the emission table, once
-  std::vector<double> etab(em.tab.size());
+  std::vector<double> etab(log_mode ? 0 : em.tab.size());
   for (size_t i = 0; i != etab.size(); ++i) etab[i] = std::exp(em.tab[i]);
   // em_f: zero where END is no longer reachable; em_s: zero where the state
   // cannot be reached yet
@@ -244,12 +263,77 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
     return t >= (d0[s] - 1 - slack) ? etab[t * em.C + cols[s]] : 0.0;
   };
 
+  // the same two tables in the log domain (log_mode)
+  auto lem_f = [&](int32_t t, int32_t s) {
+    return (T - 1 - t) >= (d1[s] - slack) ? em.At(t, cols[s]) : kNegInf;
+  };
+  auto lem_s = [&](int32_t t, int32_t s) {
+    return t >= (d0[s] - 1 - slack) ? em.At(t, cols[s]) : kNegInf;
+  };
+
   std::vector<double> w(nA);
   for (size_t k = 0; k != nA; ++k) w[k] = std::exp(lat.w[k]);
 
-  // ---- forward
-  std::vector<double> ahat(static_cast<size_t>(T) * S), A(T);
+  // In log_mode ahat and bhat hold log alpha and log beta, and every scale
+  // (A, B) is 0.
+  std::vector<double> ahat(static_cast<size_t>(T) * S), A(T, 0.0);
+  std::vector<double> bhat(static_cast<size_t>(T) * S), B(T, 0.0);
   std::vector<double> a(S), inc(S);
+  if (log_mode) {
+    // ---- forward
+    Preds pr = BuildPreds(lat);
+    std::vector<double> terms(pr.K1);
+    std::vector<double> prev(S + 1, kNegInf);
+    for (int32_t s = 0; s != S; ++s) prev[s] = lat.init[s] + lem_f(0, s);
+    std::copy(prev.begin(), prev.begin() + S, ahat.begin());
+    for (int32_t t = 1; t != T; ++t) {
+      double *row = &ahat[static_cast<size_t>(t) * S];
+      for (int32_t s = 0; s != S; ++s) {
+        double e = lem_f(t, s);
+        if (!(e > kNegInf)) {
+          row[s] = kNegInf;
+          continue;
+        }
+        const int32_t *pp = &pr.p[static_cast<size_t>(s) * pr.K1];
+        const double *pw = &pr.w[static_cast<size_t>(s) * pr.K1];
+        for (int32_t k = 0; k != pr.K1; ++k) terms[k] = prev[pp[k]] + pw[k];
+        row[s] = LseTerms(terms.data(), terms.size()) + e;
+      }
+      std::copy(row, row + S, prev.begin());
+    }
+    std::vector<double> last(S);
+    for (int32_t s = 0; s != S; ++s) last[s] = prev[s] + lat.fin[s];
+    *l_can = LseTerms(last.data(), last.size());
+    if (!IsFinite(*l_can)) return FastStatus::kUnderflow;
+
+    // ---- backward: successors of every state, the state itself first
+    std::vector<int32_t> first(S + 1, 0);
+    for (size_t k = 0; k != nA; ++k) ++first[lat.src[k] + 1];
+    for (int32_t s = 0; s != S; ++s) first[s + 1] += first[s];
+    std::vector<int32_t> succ(nA), fill(first.begin(), first.end() - 1);
+    std::vector<double> succ_w(nA);
+    for (size_t k = 0; k != nA; ++k) {
+      int32_t at = fill[lat.src[k]]++;
+      succ[at] = lat.dst[k];
+      succ_w[at] = lat.w[k];
+    }
+    std::vector<double> g(S);
+    std::copy(lat.fin.begin(), lat.fin.end(),
+              bhat.begin() + static_cast<size_t>(T - 1) * S);
+    for (int32_t t = T - 1; t > 0; --t) {
+      const double *cur = &bhat[static_cast<size_t>(t) * S];
+      double *row = &bhat[static_cast<size_t>(t - 1) * S];
+      for (int32_t s = 0; s != S; ++s) g[s] = cur[s] + lem_s(t, s);
+      for (int32_t s = 0; s != S; ++s) {
+        terms.assign(1, g[s]);
+        for (int32_t k = first[s]; k != first[s + 1]; ++k) {
+          terms.push_back(g[succ[k]] + succ_w[k]);
+        }
+        row[s] = LseTerms(terms.data(), terms.size());
+      }
+    }
+  } else {
+  // ---- forward
   for (int32_t s = 0; s != S; ++s) a[s] = std::exp(lat.init[s]) * em_f(0, s);
   double c = SumPairwise(a);
   if (!(c > 0)) return FastStatus::kUnderflow;
@@ -278,7 +362,6 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
   *l_can = A[T - 1] + std::log(z);
 
   // ---- backward
-  std::vector<double> bhat(static_cast<size_t>(T) * S), B(T, 0.0);
   std::vector<double> b = fin, g(S);
   std::copy(b.begin(), b.end(), bhat.begin() + static_cast<size_t>(T - 1) * S);
   acc = 0.0;
@@ -293,6 +376,7 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
     acc += std::log(d);
     B[t - 1] = acc;
   }
+  }  // scaled forward and backward
   if (n == 0) {
     l_wild->clear();
     l_del->clear();
@@ -303,15 +387,20 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
   const int32_t kStart = S, kEnd = S + 1;
   // alpha_aug row r = alpha at frame r - 1 (row 0: START = 1), scale A_aug[r];
   // eb_aug row r = em_s[r] * beta at frame r (row T: END = 1), scale B_aug[r]
+  // (log_mode: the same tables hold logs, "zero" is -inf and "one" is 0)
+  const double kZero = log_mode ? kNegInf : 0.0;
+  const double kOne = log_mode ? 0.0 : 1.0;
   auto alpha_aug = [&](int32_t r, int32_t s) {
-    if (s == kEnd) return 0.0;
-    if (r == 0) return s == kStart ? 1.0 : 0.0;
-    return s == kStart ? 0.0 : ahat[static_cast<size_t>(r - 1) * S + s];
+    if (s == kEnd) return kZero;
+    if (r == 0) return s == kStart ? kOne : kZero;
+    return s == kStart ? kZero : ahat[static_cast<size_t>(r - 1) * S + s];
   };
   auto eb_aug = [&](int32_t r, int32_t s) {
-    if (s == kStart) return 0.0;
-    if (r == T) return s == kEnd ? 1.0 : 0.0;
-    return s == kEnd ? 0.0 : em_s(r, s) * bhat[static_cast<size_t>(r) * S + s];
+    if (s == kStart) return kZero;
+    if (r == T) return s == kEnd ? kOne : kZero;
+    if (s == kEnd) return kZero;
+    double bv = bhat[static_cast<size_t>(r) * S + s];
+    return log_mode ? lem_s(r, s) + bv : em_s(r, s) * bv;
   };
   auto A_aug = [&](int32_t r) { return r == 0 ? 0.0 : A[r - 1]; };
   auto B_aug = [&](int32_t r) { return r == T ? 0.0 : B[r]; };
@@ -319,16 +408,24 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
   std::vector<double> work, col, terms;
 
   // ---- deletion: bypass arcs around slot i
-  struct CrossArc { int32_t p, q; double ew; };
+  struct CrossArc { int32_t p, q; double ew, lw; };
   std::vector<std::vector<CrossArc>> cross(n);
   for (const auto &x : ar.cross) {
-    cross[x.slot].push_back({x.src, x.dst, std::exp(x.w)});
+    cross[x.slot].push_back({x.src, x.dst, std::exp(x.w), x.w});
   }
   l_del->assign(n, 0.0);
   for (int32_t i = 0; i != n; ++i) {
     col.assign(T + 1, 0.0);
     terms.assign(cross[i].size() + 1, 0.0);  // + one zero term, as production
     for (int32_t r = 0; r <= T; ++r) {
+      if (log_mode) {
+        for (size_t k = 0; k != cross[i].size(); ++k) {
+          const CrossArc &x = cross[i][k];
+          terms[k] = alpha_aug(r, x.p) + x.lw + eb_aug(r, x.q);
+        }
+        col[r] = LseTerms(terms.data(), cross[i].size());
+        continue;
+      }
       for (size_t k = 0; k != cross[i].size(); ++k) {
         const CrossArc &x = cross[i][k];
         terms[k] = alpha_aug(r, x.p) * x.ew * eb_aug(r, x.q);
@@ -340,14 +437,25 @@ FastStatus FastScores(const std::vector<Slot> &slots, const Lattice &lat,
   }
 
   // ---- wildcard: flow into slot i at frame t (inj) and out of it (out)
-  struct EdgeArc { int32_t s; double ew; };
+  struct EdgeArc { int32_t s; double ew, lw; };
   std::vector<std::vector<EdgeArc>> inn(n), outa(n);
-  for (const auto &x : ar.in) inn[x.slot].push_back({x.src, std::exp(x.w)});
-  for (const auto &x : ar.out) outa[x.slot].push_back({x.dst, std::exp(x.w)});
+  for (const auto &x : ar.in) inn[x.slot].push_back({x.src, std::exp(x.w), x.w});
+  for (const auto &x : ar.out) outa[x.slot].push_back({x.dst, std::exp(x.w), x.w});
   std::vector<double> inj(static_cast<size_t>(T) * n);
   std::vector<double> out(static_cast<size_t>(T) * n);
   for (int32_t t = 0; t != T; ++t) {
-    for (int32_t i = 0; i != n; ++i) {
+    for (int32_t i = 0; log_mode && i != n; ++i) {
+      terms.resize(std::max(inn[i].size(), outa[i].size()));
+      for (size_t k = 0; k != inn[i].size(); ++k) {
+        terms[k] = alpha_aug(t, inn[i][k].s) + inn[i][k].lw;
+      }
+      inj[static_cast<size_t>(t) * n + i] = LseTerms(terms.data(), inn[i].size());
+      for (size_t k = 0; k != outa[i].size(); ++k) {
+        terms[k] = eb_aug(t + 1, outa[i][k].s) + outa[i][k].lw;
+      }
+      out[static_cast<size_t>(t) * n + i] = LseTerms(terms.data(), outa[i].size());
+    }
+    for (int32_t i = 0; !log_mode && i != n; ++i) {
       terms.assign(inn[i].size() + 1, 0.0);
       for (size_t k = 0; k != inn[i].size(); ++k) {
         terms[k] = alpha_aug(t, inn[i][k].s) * inn[i][k].ew;
@@ -601,10 +709,17 @@ Evidence ScoreSlots(const float *lp, int32_t T, int32_t V,
 
   double l_can = kNegInf;
   std::vector<double> l_wild(n, kNegInf), l_del(n, kNegInf), l_ins;
+  bool used_log = false;
   if (T) {
     FastStatus st = FastStatus::kUnderflow;
     if (!exact) {
       st = FastScores(slots, lat, em, V, &l_can, &l_wild, &l_del, insertion, &l_ins);
+      if (st == FastStatus::kUnderflow) {  // the scaled pass underflowed outright
+        l_ins.clear();
+        st = FastScores(slots, lat, em, V, &l_can, &l_wild, &l_del, insertion,
+                        &l_ins, true);
+        used_log = st == FastStatus::kOk;
+      }
     }
     if (st != FastStatus::kOk) l_ins.clear();
     if (st == FastStatus::kUnderflow) {
@@ -614,10 +729,32 @@ Evidence ScoreSlots(const float *lp, int32_t T, int32_t V,
   if (IsFinite(l_can) && n && !exact) {
     // slots whose stitched values are not usable are recomputed exactly
     std::vector<int32_t> bad;
-    for (int32_t i = 0; i != n; ++i) {
-      if (!IsFinite(l_wild[i]) || !IsFinite(l_del[i]) ||
-          l_wild[i] < l_can - 1e-6) {
-        bad.push_back(i);
+    auto find_bad = [&] {
+      bad.clear();
+      for (int32_t i = 0; i != n; ++i) {
+        if (!IsFinite(l_wild[i]) || !IsFinite(l_del[i]) ||
+            l_wild[i] < l_can - 1e-6) {
+          bad.push_back(i);
+        }
+      }
+    };
+    find_bad();
+    if (!bad.empty() && !used_log) {
+      // first the same sums in the log domain, which is one more pass over
+      // the lattice; what is still off after that gets a lattice of its own.
+      // Every slot takes the log values, not only the flagged ones: where
+      // some slots underflowed, others are off by a few nats without
+      // tripping the check.
+      double c2 = kNegInf;
+      std::vector<double> w2, d2, i2;
+      FastStatus s2 = FastScores(slots, lat, em, V, &c2, &w2, &d2, insertion,
+                                 &i2, true);
+      if (s2 == FastStatus::kOk && IsFinite(c2)) {
+        l_can = c2;  // the scaled pass can lose mass here too
+        l_wild = w2;
+        l_del = d2;
+        if (!l_ins.empty() && !i2.empty()) l_ins = i2;
+        find_bad();
       }
     }
     if (!bad.empty()) {

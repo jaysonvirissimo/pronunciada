@@ -36,7 +36,10 @@ the normalisation rules is docs/PHONES.md:
               "alts": [["u", -1.5]],       # optional: [ipa, log prior] acceptable variants; "" = may be dropped
               "tense": null,               # ko: true / false for fortis / lax obstruents, else null
               "length": null}]}],          # ja it de: "long" / "short" when the prompt fixes the length
-        "alternatives": []}]}              # optional: other readings of the whole word (round 20, below)
+        "alternatives": [],                # optional: other readings of the whole word (round 20, below)
+        "uncertain": false,                # optional: the pronunciation is a guess (a number, an abbreviation,
+                                           # a word read by letter rules); the on-device core reads it
+        "oov": false}]}                    # optional: the word was read by letter rules (on-device core, German)
 
 `words[i].alternatives` is a list of readings, each a list of syllables in the format above. The
 round-20 word-level pass (pronunciada.r20; on by default for Spanish number tokens) re-scores a word
@@ -118,13 +121,20 @@ def _syllables_of(ref: Reference, s0: int, s1: int) -> list[dict]:
 
 def target_from_reference(ref: Reference, alternatives: dict | None = None) -> dict:
     """The target (JSON-able dict) of a Reference; `alternatives` = {word index: [one-word References]}."""
+    from . import uncertain_word as _UW
+    from . import word_lang as _WL
+
+    # the two word marks the on-device core reads as data (the Python scorer works them out from
+    # the word texts and the warnings, which are also in the target)
+    uncertain, oov = _UW.flags(ref), _WL.oov_words(ref)
     words = []
     for wi, w in enumerate(ref.words):
         alts = []
         for frag in (alternatives or {}).get(wi, ()):
             alts.append(_syllables_of(frag, 0, len(frag.syllables)))
         words.append({"text": w.text, "char_span": [int(w.char_span[0]), int(w.char_span[1])],
-                      "syllables": _syllables_of(ref, *w.syllables), "alternatives": alts})
+                      "syllables": _syllables_of(ref, *w.syllables), "alternatives": alts,
+                      "uncertain": bool(uncertain[wi]), "oov": bool(oov[wi])})
     return {"format": FORMAT, "version": VERSION, "lang": ref.lang, "text": ref.text,
             "warnings": list(ref.warnings), "words": words}
 
@@ -137,7 +147,14 @@ def _build(lang: str, text: str, warnings, words) -> Reference:
         for sy in syls:
             si = len(ref.syllables)
             a = len(ref.phones)
+            if len(ref.phones) + len(sy["phones"]) > MAX_TARGET_SOUNDS:
+                raise ValueError(f"the target has more than {MAX_TARGET_SOUNDS} sounds; the limit is "
+                                 f"{MAX_TARGET_SOUNDS}. Score it in sentences")
+            if len(sy.get("tone_alts") or ()) > MAX_SOUND_ALTS:
+                raise ValueError(f"a syllable has more than {MAX_SOUND_ALTS} 'tone_alts'")
             for ph in sy["phones"]:
+                if len(ph.get("alts") or ()) > MAX_SOUND_ALTS:
+                    raise ValueError(f"sound {ph.get('ipa')!r} has more than {MAX_SOUND_ALTS} alternatives")
                 tense = ph.get("tense")
                 ref.phones.append(RefPhone(
                     ipa=str(ph["ipa"]), word=wi, syllable=si, is_nucleus=bool(ph.get("nucleus", False)),
@@ -150,6 +167,13 @@ def _build(lang: str, text: str, warnings, words) -> Reference:
         ref.words.append(RefWord(text=str(wtext), syllables=(s0, len(ref.syllables)),
                                  phones=(p0, len(ref.phones)), char_span=(int(span[0]), int(span[1]))))
     return ref
+
+
+# Limits of a target, the same in the C++ core (pronunciation-target.h). Scoring time and memory grow
+# with the square of the alternatives of one sound; the dictionaries give at most 6.
+MAX_TARGET_SOUNDS = 4000
+MAX_SOUND_ALTS = 32
+MAX_WORD_READINGS = 16
 
 
 def _alt(x) -> tuple[str, float]:
@@ -206,6 +230,8 @@ def _reference_from_target(target, lang: str | None = None) -> Reference:
     alts = {}
     for wi, w in enumerate(words):
         frs = []
+        if len(w.get("alternatives") or ()) > MAX_WORD_READINGS:
+            raise ValueError(f"word {w.get('text')!r} has more than {MAX_WORD_READINGS} alternative readings")
         for reading in w.get("alternatives") or ():
             fr = _build(lang, str(w.get("text", "")), (), [(w.get("text", ""), (0, len(str(w.get("text", "")))),
                                                              reading)])

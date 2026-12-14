@@ -59,6 +59,8 @@ Errors:
 - `ValueError: no scorable sounds in ...` when nothing in the text can be read in this language
   (only punctuation or emoji, or the wrong script)
 - `ValueError: text is N characters long; the limit is 10000`
+- `ValueError: the target has more than 4000 sounds`, `sound 'x' has more than 32 alternatives`,
+  `word 'x' has more than 16 alternative readings` for a target you built yourself (`score_phones`)
 - `ValueError: text has a run of N letters with no space` (limit 100 letters)
 - `TypeError: text must be a str` for a list, a dict or another object
 

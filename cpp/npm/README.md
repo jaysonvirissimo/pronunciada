@@ -34,7 +34,9 @@ pip install pronunciada
 python -c "import json; from pronunciada.core import phones_for; print(json.dumps(phones_for('Good morning', 'en')))" > good-morning.json
 ```
 
-Ship the JSON with your app and pass it to `score()`. For sentences typed by the user, run
+Ship the JSON with your app and pass it to `score()`. Make it with `pronunciada` 1.3.2 or later:
+earlier versions left out two marks per word (`uncertain`, `oov`) that the scorer reads, and the
+scores of numbers and abbreviations differ without them. For sentences typed by the user, run
 [`scripts/text_targets_server.py`](https://github.com/moglearn/pronunciada/blob/main/scripts/text_targets_server.py)
 on your own server; only the text is sent to it.
 

@@ -346,7 +346,16 @@ int Main(int argc, char *argv[]) {
   config.prosody = !opt.count("prosody") || opt["prosody"] != "0";
   if (opt.count("lead-in")) config.lead_in = atoi(opt["lead-in"].c_str());
   config.delivery = !opt.count("delivery") || opt["delivery"] != "0";
-  float strictness = opt.count("strictness") ? static_cast<float>(atof(opt["strictness"].c_str())) : 0.5f;
+  float strictness = 0.5f;
+  if (opt.count("strictness")) {
+    const std::string &v = opt["strictness"];
+    char *end = nullptr;
+    strictness = static_cast<float>(strtod(v.c_str(), &end));
+    if (v.empty() || *end != '\0' || strictness != strictness) {
+      fprintf(stderr, "--strictness must be a number from 0 to 1, got '%s'\n", v.c_str());
+      return 2;
+    }
+  }
   int repeat = opt.count("repeat") ? atoi(opt["repeat"].c_str()) : 1;
 
   if (opt.count("dump-posteriors")) {

@@ -302,6 +302,9 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
         return fail("a syllable's 'stress', 'tone' or 'tone_lexical' is not a whole number");
       }
       if (const Json *ta = sy.Find("tone_alts")) {
+        if (ta->arr.size() > static_cast<size_t>(kMaxSoundAlternatives)) {
+          return fail("a syllable has more than " + std::to_string(kMaxSoundAlternatives) + " 'tone_alts'");
+        }
         for (const Json &x : ta->arr) {
           int32_t tone = 0;
           if (!OptInt(&x, 0, &tone)) {
@@ -324,6 +327,9 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
         s.word = wi;
         s.syllable = si;
         if (const Json *alts = ph.Find("alts")) {
+          if (alts->arr.size() > static_cast<size_t>(kMaxSoundAlternatives)) {
+            return fail("sound '" + s.ipa + "' has more than " + std::to_string(kMaxSoundAlternatives) + " alternatives");
+          }
           for (const Json &a : alts->arr) {
             if (a.kind != Json::kArray || a.arr.size() != 2 ||
                 a.arr[0].kind != Json::kString ||
@@ -393,6 +399,9 @@ bool ParseTargetOrThrow(const std::string &json, Target *t, std::string *error) 
     int32_t wi = static_cast<int32_t>(t->words.size());
     if (!ParseSyllables(*syls, wi, &t->syllables, &t->sounds, error)) return false;
     if (const Json *alts = w.Find("alternatives")) {
+      if (alts->arr.size() > static_cast<size_t>(kMaxWordReadings)) {
+        return fail("a word has more than " + std::to_string(kMaxWordReadings) + " alternative readings");
+      }
       for (const Json &reading : alts->arr) {
         WordReading rd;
         if (reading.kind != Json::kArray || reading.arr.empty()) {

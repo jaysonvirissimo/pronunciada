@@ -112,6 +112,7 @@ export async function createScorer(options = {}) {
     score(samples, target, strictness = 0.5) {
       if (freed) throw new Error('this scorer was freed');
       if (!(samples instanceof Float32Array)) throw new TypeError('samples must be a Float32Array');
+      if (typeof strictness !== 'number' || Number.isNaN(strictness)) throw new TypeError('strictness must be a number from 0 to 1');
       const text = typeof target === 'string' ? target : JSON.stringify(target);
       const n = Module.lengthBytesUTF8(text) + 1;
       const pt = alloc(n);

@@ -502,3 +502,24 @@ code:
 The per-sound "heard instead" string is no longer part of the result, in Python and in the C++ core
 (`PronunciadaSound` lost its `heard` field, so code built against the old header must be rebuilt).
 Earlier sections of this page mention it as it was when written.
+
+## 14 December: long texts, target limits, word marks
+
+- A text much longer than what was spoken (a learner who stops halfway through a passage) made the
+  scaled forward-backward pass underflow, and the core fell back to one explicit lattice per sound:
+  91 s for 31 s of audio against a text twice as long, minutes beyond that, and word scores that
+  differed from Python. The log-domain pass that Python gained for issue #18 is now in the aligner
+  (`FastScores(..., log_mode)`), used the same way: when the scaled pass underflows outright, and for
+  every slot when some slots fail the check. The same case takes 2.8 s and agrees with Python
+  (largest difference 4e-6 on sentence and sound probabilities over 60 such clips in the ten
+  languages). 250 ordinary clips give bit-identical results before and after.
+- A target is bounded: at most 32 alternatives of one sound and 32 `tone_alts` of one syllable, and
+  16 other readings of one word, next to the existing 4000 sounds. One sound with 5,000 alternatives
+  took 33 s and 1.3 GB (60 s and 4.8 GB in Python). The dictionaries give at most 6. Python has the
+  same limits, including the 4000 sounds it did not check before.
+- `strictness` that is not a number is an error (it made every probability NaN), in the core, in
+  `pronunciada-score --strictness` and in the npm wrapper.
+- `phones_for()` now writes `"uncertain"` and `"oov"` on every word. Without them the word
+  probability of a number or an abbreviation differed from Python by up to 0.6, because the core
+  takes the two marks as data and the Python scorer works them out itself. Targets made with
+  `phones_for()` before this change lack them; make them again.

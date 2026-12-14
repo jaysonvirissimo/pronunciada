@@ -966,6 +966,10 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
     return r;
   }
   if (!CheckDuration(dur, &r.error)) return r;
+  if (strictness != strictness) {  // NaN would make every probability NaN
+    r.error = "strictness must be a number from 0 to 1, got NaN";
+    return r;
+  }
   if (!CheckTarget(target, &r.error)) return r;
   int32_t V = static_cast<int32_t>(tokens_.size());
   std::vector<Slot> slots;

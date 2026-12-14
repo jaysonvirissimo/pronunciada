@@ -26,6 +26,15 @@ Each release has full notes, with the measurements behind every change, on the
   sample rate that is not exactly 16000 is refused by `score_phones`.
 - Fixed: the server answered 400 instead of 501 when a language's optional package failed to
   import during scoring.
+- C++ core, browser and npm: a text much longer than what was spoken no longer takes minutes
+  (31 s of audio against a text twice as long: 91 s before, 2.8 s now) and gives Python's numbers.
+  The aligner has the log-domain pass Python gained for issue #18 (`docs/CPP_PORT.md`).
+- `phones_for()` writes the `uncertain` and `oov` marks the on-device core reads. Without them the
+  word score of a number or an abbreviation differed from Python by up to 0.6 in the browser. Make
+  stored targets again.
+- A target is bounded in Python and C++: 4000 sounds, 32 alternatives of a sound, 16 other readings
+  of a word. One sound with thousands of alternatives could use gigabytes of memory.
+- C++ core and npm: a `strictness` that is not a number is an error instead of NaN scores.
 - Fixed: `Scorer.live()` accepts only a sensible sample rate, interval and budget, and its cache
   of log-probabilities no longer grows past `cache_size`. `contrast()` checks the types of its
   arguments.

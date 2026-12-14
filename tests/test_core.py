@@ -170,3 +170,35 @@ def test_score_phones_equals_scorer_score(lang):
         ra, rb = sc.rescore(a, s).to_dict(), sc.rescore(b, s).to_dict()
         ra.pop("timing_ms"), rb.pop("timing_ms")
         assert _same(ra, rb)
+
+
+def test_target_limits_and_word_marks():
+    """A target is bounded (time and memory grow with the square of one sound's alternatives), and
+    phones_for writes the two word marks the on-device core reads."""
+    import copy
+
+    from pronunciada import core as K
+
+    t = K.phones_for("In 2007 the NATO team met", "en")
+    by_text = {w["text"]: w for w in t["words"]}
+    assert by_text["2007"]["uncertain"] is True and by_text["NATO"]["uncertain"] is True
+    assert by_text["team"]["uncertain"] is False and all(isinstance(w["oov"], bool) for w in t["words"])
+    K.reference_from_target(t, "en")                      # the marks are ignored by the Python reader
+    ph = t["words"][0]["syllables"][0]["phones"][0]
+
+    big = copy.deepcopy(t)
+    big["words"][0]["syllables"][0]["phones"][0]["alts"] = [["t", -2.0]] * (K.MAX_SOUND_ALTS + 1)
+    with pytest.raises(ValueError, match=f"{ph['ipa']!r} has more than {K.MAX_SOUND_ALTS} alternatives"):
+        K.reference_from_target(big, "en")
+    big["words"][0]["syllables"][0]["phones"][0]["alts"] = [["t", -2.0]] * K.MAX_SOUND_ALTS
+    K.reference_from_target(big, "en")
+
+    big = copy.deepcopy(t)
+    big["words"] = big["words"] * (K.MAX_TARGET_SOUNDS // 10)
+    with pytest.raises(ValueError, match="Score it in sentences"):
+        K.reference_from_target(big, "en")
+
+    big = copy.deepcopy(t)
+    big["words"][0]["alternatives"] = [big["words"][0]["syllables"]] * (K.MAX_WORD_READINGS + 1)
+    with pytest.raises(ValueError, match="alternative readings"):
+        K.reference_from_target(big, "en")

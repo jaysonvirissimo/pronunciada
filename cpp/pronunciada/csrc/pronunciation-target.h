@@ -84,6 +84,12 @@ struct Target {
 // sounds than this.
 constexpr int32_t kMaxTargetSounds = 4000;
 
+// The most alternatives of one sound (and tone alternatives of one syllable),
+// and the most other readings of one word. Scoring time and memory grow with
+// the square of the alternatives of a sound; the dictionaries give at most 6.
+constexpr int32_t kMaxSoundAlternatives = 32;
+constexpr int32_t kMaxWordReadings = 16;
+
 // The error message for a target over the limit.
 std::string TooManySounds();
 

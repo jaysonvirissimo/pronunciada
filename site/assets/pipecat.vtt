@@ -1,0 +1,48 @@
+WEBVTT
+
+00:00.070 --> 00:03.120
+[Three notes lead into a bass line]
+
+00:05.820 --> 00:08.820
+[Typing] Add the scorer after voice detection.
+
+00:10.410 --> 00:12.220
+[Typing] python tutor.py
+
+00:12.575 --> 00:15.645
+[Typing the practice sentence]
+
+00:16.070 --> 00:17.215
+Tutor: Repeat after me.
+
+00:17.245 --> 00:19.240
+Tutor: It was a beautiful day for a float.
+
+00:19.310 --> 00:21.925
+Tutor: Whenever you— [interrupted]
+Learner: It was a beautiful day for a float.
+
+00:21.960 --> 00:23.505
+[Chime] Possible missing L in “float”
+
+00:23.560 --> 00:24.645
+Tutor: Try “float” again.
+
+00:24.665 --> 00:26.195
+Tutor: Keep the L, like in “fly.”
+
+00:26.370 --> 00:28.140
+[Presses Y to replay “float”]
+
+00:28.890 --> 00:30.025
+[Tutor replay] Float.
+
+00:30.315 --> 00:31.920
+[Learner replay] “Float” without the L.
+
+00:32.015 --> 00:34.930
+[Music resumes]
+The L scored lowest at 0.25.
+
+00:35.530 --> 00:39.685
+[Three notes return and fade]

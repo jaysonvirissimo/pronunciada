@@ -299,6 +299,7 @@ table.dt{border-collapse:collapse;width:100%;min-width:560px;font-size:15.5px;li
 .guides a:hover{box-shadow:0 0 0 1px rgba(0,0,0,.2),0 1px 2px rgba(0,0,0,.04)}
 .guides b{font-family:var(--display);font-weight:400;font-size:21px;line-height:27px;letter-spacing:-.015em}
 .guides span{font-size:15px;line-height:23px;color:var(--soft)}
+.film{display:block;width:100%;max-width:860px;height:auto;aspect-ratio:16/9;margin:30px 0 0;border-radius:20px;background:#f5f5f1;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04)}
 .docs-end{margin-top:120px}
 @media (max-width:980px){
   .guides{grid-template-columns:1fr 1fr}
@@ -355,6 +356,14 @@ result = scorer.score("clip.wav", "我家有四口人")</pre>
 
 <h2>Outside Python</h2>
 {ways}
+
+<h2>In a Pipecat voice agent</h2>
+<p><a href="https://github.com/moglearn/pipecat-pronunciada">pipecat-pronunciada</a> is a processor for <a href="https://github.com/pipecat-ai/pipecat">Pipecat</a> pipelines. It goes after the voice activity detector and scores each turn the learner speaks. In this 40-second walkthrough a learner interrupts the tutor, and the tutor answers with a tip for the weakest sound in "float".</p>
+<pre>pip install pipecat-pronunciada</pre>
+<video class="film" controls playsinline preload="none" poster="../assets/pipecat.jpg" aria-label="Pronunciada in a Pipecat pipeline, a 40-second terminal walkthrough">
+<source src="../assets/pipecat.mp4" type="video/mp4">
+<track kind="captions" src="../assets/pipecat.vtt" srclang="en" label="English">
+</video>
 
 <h2>Guides</h2>
 <div class="guides">{guides}</div>

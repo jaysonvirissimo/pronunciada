@@ -24,6 +24,8 @@
 
 Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 119 and significantly worse in none.
 
+https://github.com/user-attachments/assets/c93e038a-84de-4321-b504-59fe89d96299
+
 <br>
 
 ![Key figures: 119 significant wins and no significant loss against five other systems, 10 languages, a 52 MB model, 65 times faster than real time on a laptop CPU.](docs/assets/key-figures-119-rt.jpg)
@@ -201,6 +203,7 @@ The `strictness` setting, from 0 to 1, makes every score more lenient or more st
 | Local HTTP server | `pronunciada serve --port 8765` | [docs/SERVER.md](docs/SERVER.md) |
 | In place of Azure | `pronunciada serve --azure-compat` answers in Azure's JSON layout | [docs/AZURE_COMPAT.md](docs/AZURE_COMPAT.md) |
 | Browser, C and C++ | the scoring core in C++, with a WebAssembly build; it gives the Python package's numbers in all 10 languages | [cpp/](cpp/), [results](results/cpp_parity_summary.md) |
+| Pipecat voice agents | `pip install pipecat-pronunciada` scores each turn the learner speaks | [pipecat-pronunciada](https://github.com/moglearn/pipecat-pronunciada) |
 
 <br>
 

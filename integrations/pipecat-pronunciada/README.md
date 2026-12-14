@@ -6,6 +6,10 @@ Your bot asks the user to say a sentence. This processor listens to the user's t
 
 It is made for language-tutor bots: read-after-me drills, shadowing, placement checks.
 
+In this 40-second walkthrough a learner interrupts the tutor, and the tutor answers with a tip for the weakest sound in "float". You can [run it yourself](https://github.com/moglearn/pronunciada/tree/media/films/pipecat).
+
+https://github.com/user-attachments/assets/8181efbc-4c64-4637-8f7a-dac71a78547b
+
 ## Install
 
 ```bash

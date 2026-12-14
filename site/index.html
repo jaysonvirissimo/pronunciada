@@ -13,7 +13,7 @@
 <link rel="canonical" href="https://pronunciada.dev/">
 <meta name="twitter:card" content="summary_large_image">
 <!-- gen:jsonld -->
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pronunciada", "description": "Open-source pronunciation assessment for 10 languages that runs on the device. It scores each sound, each word and the sentence of a language learner's recording.", "url": "https://pronunciada.dev/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux", "softwareVersion": "1.1.7", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/pronunciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Moglearn", "url": "https://moglearn.com"}, "sameAs": ["https://github.com/moglearn/pronunciada", "https://pypi.org/project/pronunciada/", "https://huggingface.co/kimitonatsu/pronunciada"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pronunciada", "description": "Open-source pronunciation assessment for 10 languages that runs on the device. It scores each sound, each word and the sentence of a language learner's recording.", "url": "https://pronunciada.dev/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux", "softwareVersion": "1.3.1", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/pronunciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Moglearn", "url": "https://moglearn.com"}, "sameAs": ["https://github.com/moglearn/pronunciada", "https://pypi.org/project/pronunciada/", "https://huggingface.co/kimitonatsu/pronunciada"]}</script>
 <!-- /gen:jsonld -->
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
@@ -227,6 +227,9 @@ h2{font-size:46px;line-height:50px;letter-spacing:-.03em;margin:0 0 22px}
 .hw-play svg{fill:#000}
 .hw-play.playing svg{display:none}
 
+/* the films */
+.film{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:20px;background:#0b2fd6;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04)}
+
 /* key figures, large */
 .stats{margin:0;padding:56px 0 0;border-bottom:0;grid-template-columns:1.45fr .7fr 1fr 1.1fr;gap:0 40px}
 .stats b{font-size:84px;line-height:84px;letter-spacing:-.045em}
@@ -344,6 +347,17 @@ h2{font-size:46px;line-height:50px;letter-spacing:-.03em;margin:0 0 22px}
 <!-- gen:stats -->
 <div class="stats"><div><b>119–0</b><span>significant wins and losses against five other systems</span></div><div><b>10</b><span>languages</span></div><div><b>52<small> MB</small></b><span>model</span></div><div><b>65<small> ×</small></b><span>faster than real time on a laptop CPU</span></div></div>
 <!-- /gen:stats -->
+</section>
+
+<section>
+<div class="intro">
+<h2>Watch the film</h2>
+<p>It opens with a listening test and takes 66 seconds.</p>
+</div>
+<video class="film" controls playsinline preload="none" poster="assets/film.jpg" aria-label="One Missing L, the 66-second Pronunciada film">
+<source src="assets/film.mp4" type="video/mp4">
+<track kind="captions" src="assets/film.vtt" srclang="en" label="English">
+</video>
 </section>
 
 <section id="benchmarks">

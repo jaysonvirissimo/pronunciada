@@ -34,6 +34,9 @@ Each release has full notes, with the measurements behind every change, on the
   stored targets again.
 - A target is bounded in Python and C++: 4000 sounds, 32 alternatives of a sound, 16 other readings
   of a word. One sound with thousands of alternatives could use gigabytes of memory.
+- C++ core: a damaged language bundle (a download that was cut off) is refused instead of being
+  scored with wrong numbers or crashing. Bundles carry a checksum from now on; earlier ones still
+  load.
 - C++ core and npm: a `strictness` that is not a number is an error instead of NaN scores.
 - Fixed: `Scorer.live()` accepts only a sensible sample rate, interval and budget, and its cache
   of log-probabilities no longer grows past `cache_size`. `contrast()` checks the types of its

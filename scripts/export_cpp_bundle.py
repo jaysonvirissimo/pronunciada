@@ -26,6 +26,7 @@ import json
 import os
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 MAGIC = b"PRNCBNDL"
+CHECKSUM = "meta/checksum"
 FORMAT_VERSION = 1
 DEFAULT_OUT = Path("~/.cache/pronunciada/cpp/bundles").expanduser()
 TYPES = {"text": 0, "<f4": 1, "<f8": 2, "<i2": 3, "<i4": 4, "<i8": 5, "|u1": 6, "<u4": 7}
@@ -79,18 +81,27 @@ class Bundle:
     def write(self, path: Path) -> int:
         head = 8 + 4 + 4 + sum(2 + len(n.encode()) + 2 + 4 * len(s) + 16 for n, _, s, _ in self.entries)
         off = (head + 7) // 8 * 8
+        # the last entry is a CRC-32 of the whole file, taken with its own four bytes zero. A core
+        # that knows it refuses a damaged file (a download that was cut off or altered on the
+        # way); an older core reads the bundle as before.
+        entries = [e for e in self.entries if e[0] != CHECKSUM] + [(CHECKSUM, TYPES["<u4"], (1,), b"\0" * 4)]
+        head = 8 + 4 + 4 + sum(2 + len(n.encode()) + 2 + 4 * len(s) + 16 for n, _, s, _ in entries)
+        off = (head + 7) // 8 * 8
         table, blobs = [], []
-        for name, code, shape, data in self.entries:
+        for name, code, shape, data in entries:
             nb = name.encode("utf-8")
             table.append(struct.pack("<H", len(nb)) + nb + struct.pack("<BB", code, len(shape))
                          + struct.pack(f"<{len(shape)}I", *shape) + struct.pack("<QQ", off, len(data)))
             pad = (-len(data)) % 8
             blobs.append(data + b"\0" * pad)
             off += len(data) + pad
-        out = MAGIC + struct.pack("<II", FORMAT_VERSION, len(self.entries)) + b"".join(table)
+        out = MAGIC + struct.pack("<II", FORMAT_VERSION, len(entries)) + b"".join(table)
         out += b"\0" * ((-len(out)) % 8)
         assert len(out) == (head + 7) // 8 * 8
         out += b"".join(blobs)
+        at = len(out) - 8                      # the checksum entry's blob: 4 bytes and 4 of padding
+        assert out[at:] == b"\0" * 8
+        out = out[:at] + struct.pack("<I", zlib.crc32(out) & 0xFFFFFFFF) + out[at + 4:]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(out)
         return len(out)

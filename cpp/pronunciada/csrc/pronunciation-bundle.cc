@@ -72,6 +72,22 @@ std::vector<Out> Convert(const uint8_t *p, uint8_t type, size_t n) {
   return out;
 }
 
+// CRC-32 (IEEE 802.3, as zlib.crc32), without the initial and final inversion
+uint32_t Crc32(uint32_t crc, const uint8_t *p, size_t n) {
+  static uint32_t table[256];
+  static bool ready = false;
+  if (!ready) {
+    for (uint32_t i = 0; i != 256; ++i) {
+      uint32_t c = i;
+      for (int k = 0; k != 8; ++k) c = (c & 1u) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+      table[i] = c;
+    }
+    ready = true;
+  }
+  for (size_t i = 0; i != n; ++i) crc = table[(crc ^ p[i]) & 0xFFu] ^ (crc >> 8);
+  return crc;
+}
+
 }  // namespace
 
 std::unique_ptr<Bundle> Bundle::FromFile(const std::string &path,
@@ -137,6 +153,21 @@ bool Bundle::Parse(std::string *error) {
       return fail("bundle entry outside the file");
     }
     entries_[name] = std::move(e);
+  }
+  // A bundle written since 1.3.2 ends with a CRC-32 of the whole file, taken
+  // with the checksum's own four bytes zero.
+  auto it = entries_.find("meta/checksum");
+  if (it != entries_.end() && it->second.type == kUint32 &&
+      it->second.nbytes == 4) {
+    size_t at = static_cast<size_t>(it->second.offset);
+    const uint8_t zero[4] = {0, 0, 0, 0};
+    uint32_t crc = Crc32(0xFFFFFFFFu, p, at);
+    crc = Crc32(crc, zero, 4);
+    crc = Crc32(crc, p + at + 4, n - at - 4) ^ 0xFFFFFFFFu;
+    if (crc != Load<uint32_t>(p + at)) {
+      return fail("the bundle is damaged (its checksum does not match); "
+                  "download it again");
+    }
   }
   return true;
 }

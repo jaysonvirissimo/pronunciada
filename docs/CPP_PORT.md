@@ -523,3 +523,11 @@ Earlier sections of this page mention it as it was when written.
   probability of a number or an abbreviation differed from Python by up to 0.6, because the core
   takes the two marks as data and the Python scorer works them out itself. Targets made with
   `phones_for()` before this change lack them; make them again.
+- A damaged language bundle is refused. Of 151 bundles with bytes changed or cut off, four read
+  memory out of bounds or after it was freed, one never returned, and 43 were scored with wrong
+  numbers. A bundle now ends with a CRC-32 of the file (`meta/checksum`, written by
+  `scripts/export_cpp_bundle.py`); the core checks it when it is there, so bundles made earlier
+  still load and an earlier core reads the new ones. The calibration trees are also checked when
+  they are loaded (lengths, children below their parent, category sets), which covers a damaged
+  bundle of the earlier kind. Checked with the address and undefined-behaviour sanitizers on 230
+  more damaged bundles, 3,579 malformed targets and 366 malformed WAVE files: no report.

@@ -4,8 +4,10 @@
 
 #include "pronunciada/csrc/pronunciation-calibrator.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 #include "pronunciada/csrc/pronunciation-math.h"
 
@@ -67,13 +69,42 @@ void TreeEnsemble::Load(const Bundle &b, const std::string &p) {
   // left / right are stored relative to the tree's root
   std::vector<int32_t> l = b.Ints(p + "left"), r = b.Ints(p + "right");
   size_t n = feature_.size();
+  // The arrays are checked once here, so that a damaged bundle is refused
+  // instead of read out of bounds or walked in a circle.
+  auto bad = [&p](const char *what) {
+    throw std::runtime_error("bundle trees '" + p + "' are damaged: " + what);
+  };
+  if (threshold_.size() != n || value_.size() != n || missing_left_.size() != n ||
+      cat_.size() != n || l.size() != n || r.size() != n) {
+    bad("arrays of different lengths");
+  }
+  if (bitsets_.size() % 8 != 0 || known_.size() != known_cols_.size() * 8) {
+    bad("a category set of the wrong size");
+  }
+  for (int32_t c : known_cols_) {
+    if (c < 0) bad("a negative column");
+    max_feature_ = std::max(max_feature_, c);
+  }
   left_.assign(n, 0);
   right_.assign(n, 0);
   for (size_t t = 0; t != roots_.size(); ++t) {
     size_t end = t + 1 < roots_.size() ? static_cast<size_t>(roots_[t + 1]) : n;
+    if (roots_[t] < 0 || static_cast<size_t>(roots_[t]) >= end || end > n) {
+      bad("a tree outside the arrays");
+    }
     for (size_t i = roots_[t]; i != end; ++i) {
       left_[i] = l[i] + roots_[t];
       right_[i] = r[i] + roots_[t];
+      if (feature_[i] < 0) continue;  // a leaf
+      max_feature_ = std::max(max_feature_, feature_[i]);
+      // children come after their parent, inside the tree: every walk ends
+      if (left_[i] <= static_cast<int32_t>(i) || right_[i] <= static_cast<int32_t>(i) ||
+          static_cast<size_t>(left_[i]) >= end || static_cast<size_t>(right_[i]) >= end) {
+        bad("a node whose children are not below it");
+      }
+      if (cat_[i] >= 0 && (static_cast<size_t>(cat_[i]) + 1) * 8 > bitsets_.size()) {
+        bad("a category set that is not in the bundle");
+      }
     }
   }
 }
@@ -102,6 +133,9 @@ double TreeEnsemble::Leaf(const std::vector<double> &x, int32_t root) const {
 }
 
 double TreeEnsemble::Raw(std::vector<double> x) const {
+  if (max_feature_ >= static_cast<int32_t>(x.size())) {
+    throw std::runtime_error("bundle trees read a column the input does not have");
+  }
   // a categorical value that was not seen in training counts as missing
   for (size_t k = 0; k != known_cols_.size(); ++k) {
     double v = x[known_cols_[k]];

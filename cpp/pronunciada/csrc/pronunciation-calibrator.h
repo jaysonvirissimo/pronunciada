@@ -33,6 +33,7 @@ class TreeEnsemble {
   std::vector<uint8_t> missing_left_;
   std::vector<uint32_t> bitsets_, known_;
   double baseline_ = 0.0;
+  int32_t max_feature_ = -1;  // the largest input column any node reads
 };
 
 struct CalibratorHead {

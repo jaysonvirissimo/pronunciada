@@ -110,11 +110,11 @@ def forward_log(lat: Lattice, tab: np.ndarray, blocks: np.ndarray | None = None)
         blocks = np.array([0, S])
     if T == 0:
         return np.full(len(blocks) - 1, NEG_INF)
-    E = tab[:, _cols(lat.lab, tab.shape[1] - 2)]
-    P, W = _padded_preds(lat)
-    a = np.append(lat.init + E[0], NEG_INF)
+    cols = _cols(lat.lab, tab.shape[1] - 2)       # emissions are looked up frame by frame: a [T, S] table
+    P, W = _padded_preds(lat)                     # of them is what ran out of memory on long references
+    a = np.append(lat.init + tab[0, cols], NEG_INF)
     for t in range(1, T):
-        a[:S] = _lse_rows(a[P] + W) + E[t]
+        a[:S] = _lse_rows(a[P] + W) + tab[t, cols]
     x = a[:S] + lat.fin
     out = np.empty(len(blocks) - 1)
     for b in range(len(blocks) - 1):
@@ -124,21 +124,32 @@ def forward_log(lat: Lattice, tab: np.ndarray, blocks: np.ndarray | None = None)
     return out
 
 
+EXACT_STATES = 60_000      # states scored together by exact_scores (bounds its memory)
+
+
 def exact_scores(slots: list[Slot], tab: np.ndarray, which: list[int] | None = None):
     """(L_can, L_wild[N], L_del[N]) by explicit lattices; `which` restricts the slot variants."""
     n = len(slots)
     which = list(range(n)) if which is None else which
-    lats = [build_lattice(slots)]
-    for i in which:
-        lats.append(build_lattice(slots[:i] + [wild_slot(slots[i])] + slots[i + 1:]))
-        lats.append(build_lattice(slots[:i] + slots[i + 1:]))
-    big, offs = concat_lattices(lats)
-    L = forward_log(big, tab, offs)
     L_wild = np.full(n, np.nan)
     L_del = np.full(n, np.nan)
-    L_wild[which] = L[1::2]
-    L_del[which] = L[2::2]
-    return L[0], L_wild, L_del
+    base = build_lattice(slots)
+    L_can = forward_log(base, tab)[0]
+    # The variants are scored a few at a time. All of them in one lattice is (slots) x (whole
+    # lattice) states, which reached millions of states and tens of gigabytes when most slots of
+    # a long reference needed the re-check (a transcript with words that were never spoken).
+    per = max(1, EXACT_STATES // (2 * max(base.n_states, 1)))
+    for k in range(0, len(which), per):
+        part = which[k:k + per]
+        lats = []
+        for i in part:
+            lats.append(build_lattice(slots[:i] + [wild_slot(slots[i])] + slots[i + 1:]))
+            lats.append(build_lattice(slots[:i] + slots[i + 1:]))
+        big, offs = concat_lattices(lats)
+        L = forward_log(big, tab, offs)
+        L_wild[part] = L[0::2]
+        L_del[part] = L[1::2]
+    return L_can, L_wild, L_del
 
 
 # --------------------------------------------------------------------------- fast (scaled)
@@ -215,13 +226,63 @@ def _forward_backward(lat: Lattice, em: np.ndarray, em_b: np.ndarray | None = No
     return ahat, A, bhat, B, L_can
 
 
+def _forward_backward_log(lat: Lattice, E_f: np.ndarray, E_b: np.ndarray):
+    """Log-domain forward/backward: the same quantities as _forward_backward with all scales 0.
+    Slower, but it cannot underflow. The scaled version loses the paths through a frame when the
+    forward and the backward mass sit on states far apart there, which is what happens when the
+    reference has many words that are not in the audio."""
+    T, S = E_f.shape
+    P, W = _padded_preds(lat)
+    la = np.empty((T, S))
+    a = np.append(lat.init + E_f[0], NEG_INF)
+    la[0] = a[:S]
+    for t in range(1, T):
+        a[:S] = _lse_rows(a[P] + W) + E_f[t]
+        la[t] = a[:S]
+    with np.errstate(divide="ignore"):
+        x = la[-1] + lat.fin
+        m = x.max()
+        if not np.isfinite(m):
+            return None
+        L_can = m + np.log(np.exp(x - m).sum())
+    # successors, padded the same way (column 0 = self)
+    order = np.argsort(lat.src, kind="stable")
+    sr, ds, ww = lat.src[order], lat.dst[order], lat.w[order]
+    counts = np.bincount(sr, minlength=S)
+    K = int(counts.max()) if len(sr) else 0
+    Q = np.full((S, K + 1), S, dtype=np.int64)
+    V = np.full((S, K + 1), NEG_INF)
+    Q[:, 0] = np.arange(S)
+    V[:, 0] = 0.0
+    if len(sr):
+        starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+        pos = np.arange(len(sr)) - starts[sr] + 1
+        Q[sr, pos] = ds
+        V[sr, pos] = ww
+    lb = np.empty((T, S))
+    lb[-1] = lat.fin
+    g = np.full(S + 1, NEG_INF)
+    for t in range(T - 1, 0, -1):
+        g[:S] = lb[t] + E_b[t]
+        lb[t - 1] = _lse_rows(g[Q] + V)
+    return la, np.zeros(T), lb, np.zeros(T), L_can
+
+
+def _group_lse(vals: np.ndarray, groups: np.ndarray, n: int) -> np.ndarray:
+    """_group_sum for logs."""
+    starts = np.searchsorted(groups, np.arange(n))
+    return np.logaddexp.reduceat(vals, starts, axis=1)
+
+
 def _group_sum(vals: np.ndarray, groups: np.ndarray, n: int) -> np.ndarray:
     """Sum columns of vals [R, M] into n groups (groups sorted, every group non-empty)."""
     starts = np.searchsorted(groups, np.arange(n))
     return np.add.reduceat(vals, starts, axis=1)
 
 
-def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bool = False):
+def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bool = False,
+                 log: bool = False):
+    """`log=True` does the same sums in the log domain (see _forward_backward_log)."""
     n = len(slots)
     T = len(tab)
     V = tab.shape[1] - 2
@@ -231,7 +292,12 @@ def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bo
     m_end, m_start, min_len = _reach_masks(lat, T, slack)
     if min_len > T:              # canonical lattice cannot fit: nothing to stitch
         return NEG_INF, np.full(n, np.nan), np.full(n, np.nan)
-    fb = _forward_backward(lat, em * m_end, em * m_start)
+    if log:
+        with np.errstate(divide="ignore"):
+            E_b = E + np.log(m_start)
+            fb = _forward_backward_log(lat, E + np.log(m_end), E_b)
+    else:
+        fb = _forward_backward(lat, em * m_end, em * m_start)
     if fb is None:
         return None
     ahat, A, bhat, B, L_can = fb
@@ -243,13 +309,14 @@ def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bo
 
     # augmented tables, row r: alpha row = time r-1 (row 0 = START), em*beta row = time r
     # (row T = END). Column S = START, S+1 = END, S+2 = always-zero dummy.
-    alpha_aug = np.zeros((T + 1, S + 3))
+    # (log mode: the same tables hold logs, and "zero" is -inf)
+    alpha_aug = np.full((T + 1, S + 3), NEG_INF) if log else np.zeros((T + 1, S + 3))
     alpha_aug[1:, :S] = ahat
-    alpha_aug[0, S] = 1.0
+    alpha_aug[0, S] = 0.0 if log else 1.0
     A_aug = np.concatenate([[0.0], A])                # scale of alpha_aug rows
-    eb_aug = np.zeros((T + 1, S + 3))
-    eb_aug[:T, :S] = em * bhat
-    eb_aug[T, S + 1] = 1.0
+    eb_aug = np.full((T + 1, S + 3), NEG_INF) if log else np.zeros((T + 1, S + 3))
+    eb_aug[:T, :S] = E_b + bhat if log else em * bhat
+    eb_aug[T, S + 1] = 0.0 if log else 1.0
     B_aug = np.concatenate([B, [0.0]])                # scale of eb_aug rows
     DUMMY = S + 2
     sl = np.arange(n)
@@ -267,15 +334,24 @@ def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bo
         # ---- bypass (deletion) sums: row r = arc taken into frame r (r = T: into END)
         cs, cp, cq, cw = with_dummy(ar.cr_slot, (ar.cr_src, DUMMY), (ar.cr_dst, DUMMY),
                                     (ar.cr_w, 0.0))
-        R = _group_sum(alpha_aug[:, cp] * np.exp(cw) * eb_aug[:, cq], cs, n)       # [T+1, n]
+        if log:
+            R = _group_lse(alpha_aug[:, cp] + np.where(cp == DUMMY, NEG_INF, cw) + eb_aug[:, cq], cs, n)
+        else:
+            R = np.log(_group_sum(alpha_aug[:, cp] * np.exp(cw) * eb_aug[:, cq], cs, n))   # [T+1, n]
         scale = A_aug + B_aug                                                       # [T+1]
-        L_del = _lse_cols(np.log(R) + scale[:, None])
+        L_del = _lse_cols(R + scale[:, None])
 
         # ---- wildcard paths
         is_, ip, iw = with_dummy(ar.in_slot, (ar.in_src, DUMMY), (ar.in_w, 0.0))
-        inj = np.log(_group_sum(alpha_aug[:T][:, ip] * np.exp(iw), is_, n))           # [T, n], scale A_aug[t]
+        if log:
+            inj = _group_lse(alpha_aug[:T][:, ip] + iw, is_, n)
+        else:
+            inj = np.log(_group_sum(alpha_aug[:T][:, ip] * np.exp(iw), is_, n))       # [T, n], scale A_aug[t]
         os_, oq, ow = with_dummy(ar.out_slot, (ar.out_dst, DUMMY), (ar.out_w, 0.0))
-        out = np.log(_group_sum(eb_aug[1:][:, oq] * np.exp(ow), os_, n))              # [T, n], scale B_aug[t+1]
+        if log:
+            out = _group_lse(eb_aug[1:][:, oq] + ow, os_, n)
+        else:
+            out = np.log(_group_sum(eb_aug[1:][:, oq] * np.exp(ow), os_, n))          # [T, n], scale B_aug[t+1]
         # wildcard chains: one row per (slot, chain length); left-aligned in [n_pairs, Kmax]
         pairs = [(i, K, w) for i in range(n) for K, w in wild_chains(slots[i])]
         if not pairs:                       # every slot pre-wildcarded
@@ -448,6 +524,8 @@ def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False,
     res = None
     if T and not exact:
         res = _fast_scores(slots, lat, tab, insertion=insertion)
+    if T and not exact and res is None:      # the scaled pass underflowed outright
+        res = _fast_scores(slots, lat, tab, insertion=insertion, log=True)
     if T and (exact or res is None):
         which = [i for i in range(n) if i not in set(fixed)]
         L_can, L_wild, L_del = exact_scores(slots, tab, which=which)
@@ -462,6 +540,22 @@ def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False,
         bad = ~np.isfinite(L_wild) | ~np.isfinite(L_del) | (L_wild < L_can - 1e-6)
         if len(fixed):
             bad[list(fixed)] = False
+        if bad.any() and not exact:
+            # first the same sums in the log domain, which is one more pass over the lattice;
+            # what is still off after that gets a lattice of its own. Every slot takes the log
+            # values, not only the flagged ones: where some slots underflowed, others are off by
+            # a few nats without tripping the check.
+            slow = _fast_scores(slots, lat, tab, insertion=insertion, log=True)
+            if slow is not None and np.isfinite(slow[0]):
+                L_can = slow[0]       # the scaled pass can lose mass here too (seen: 48 nats)
+                keep = np.zeros(n, dtype=bool)
+                if len(fixed):
+                    keep[list(fixed)] = True
+                L_wild = np.where(keep, L_wild, slow[1])
+                L_del = np.where(keep, L_del, slow[2])
+                if L_ins is not None and len(slow) > 3:
+                    L_ins = slow[3]
+                bad = ~keep & (~np.isfinite(L_wild) | ~np.isfinite(L_del) | (L_wild < L_can - 1e-6))
         if bad.any() and not exact:
             _, Lw2, Ld2 = exact_scores(slots, tab, which=list(np.flatnonzero(bad)))
             L_wild = np.where(bad, Lw2, L_wild)

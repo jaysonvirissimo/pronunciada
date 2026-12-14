@@ -350,3 +350,65 @@ def test_fast_vs_exact_on_speech(acoustic_model, tts):
     e = score_reference(lp, ref, exact=True)
     err = max(max(abs(a.llr_sub - b.llr_sub), abs(a.llr_del - b.llr_del)) for a, b in zip(f.slots, e.slots))
     assert err < 1e-6
+
+
+# ----------------------------------------------------------------------------- log-domain pass
+
+def test_log_pass_matches_the_scaled_pass_and_the_exact_lattices():
+    rng = np.random.default_rng(11)
+    for _ in range(20):
+        slots = rand_slots(rng, int(rng.integers(2, 7)))
+        lp = rand_lp(rng, int(rng.integers(12, 30)))
+        tab = emission_table(lp)
+        lat = build_lattice(slots)
+        fast = _fast_scores(slots, lat, tab, insertion=True)
+        slow = _fast_scores(slots, lat, tab, insertion=True, log=True)
+        L_can, L_wild, L_del = exact_scores(slots, tab)
+        assert _close(slow[0], L_can, 1e-8)
+        for i in range(len(slots)):
+            assert _close(slow[1][i], L_wild[i], 1e-8) and _close(slow[2][i], L_del[i], 1e-8)
+        if fast is not None and np.isfinite(fast[0]):
+            for a, b in zip(fast[3][:-1], slow[3][:-1]):
+                assert _close(a, b, 1e-8)
+
+
+def test_reference_with_many_unspoken_words_stays_cheap(monkeypatch):
+    """A long reference whose tail was never spoken: the scaled pass underflows for most slots.
+    The log pass has to cover them, with no lattice built per slot (which took gigabytes)."""
+    import pronunciada.align as A
+    rng = np.random.default_rng(5)
+    said = [int(t) for t in rng.integers(4, 60, size=150)]
+    frames = []
+    for t in said:
+        frames += [t, t, t, 0, 0]
+    lp = np.full((len(frames), 127), -25.0)
+    lp[np.arange(len(frames)), frames] = 0.0
+    lp += rng.standard_normal(lp.shape)
+    lp -= np.logaddexp.reduce(lp, axis=1, keepdims=True)
+    extra = [int(t) for t in rng.integers(60, 120, size=120)]
+    slots = [Slot([((t,), 0.0, 0)]) for t in said + extra]
+    lat, tab = build_lattice(slots), emission_table(lp)
+    scaled = _fast_scores(slots, lat, tab)
+    assert scaled is None or not np.all(np.isfinite(scaled[1]) & (scaled[1] >= scaled[0] - 1e-6))
+    calls = []
+    orig = A.exact_scores
+    monkeypatch.setattr(A, "exact_scores", lambda *a, **k: calls.append(len(k.get("which") or [])) or orig(*a, **k))
+    ev = score_slots(lp, slots)
+    assert sum(calls) <= 5
+    monkeypatch.setattr(A, "exact_scores", orig)
+    pick = [0, 75, 149, 150, 200, 269]
+    _, L_wild, L_del = exact_scores(slots, tab, which=pick)
+    for i in pick:
+        assert abs(ev.slots[i].llr_sub - min(ev.L_can - L_wild[i], 0.0)) < 1e-6
+
+
+def test_exact_scores_in_batches_gives_the_same_numbers(monkeypatch):
+    import pronunciada.align as A
+    rng = np.random.default_rng(3)
+    slots = rand_slots(rng, 6)
+    tab = emission_table(rand_lp(rng, 25))
+    whole = exact_scores(slots, tab)
+    monkeypatch.setattr(A, "EXACT_STATES", 1)
+    parts = exact_scores(slots, tab)
+    assert _close(whole[0], parts[0], 1e-10)
+    assert np.allclose(whole[1], parts[1], atol=1e-10) and np.allclose(whole[2], parts[2], atol=1e-10)

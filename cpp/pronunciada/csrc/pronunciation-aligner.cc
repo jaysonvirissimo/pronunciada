@@ -131,30 +131,45 @@ std::vector<double> ForwardLog(const Lattice &lat, const Emissions &em,
   return out;
 }
 
-// (L_can, L_wild, L_del) from explicit lattices; slots not in `which` get NaN
+// (L_can, L_wild, L_del) from explicit lattices; slots not in `which` get NaN.
+// The variants are scored a few at a time, so that the states in memory stay
+// near kExactStates however many slots are asked for (a reference with many
+// unspoken words asks for most of them).
+const int32_t kExactStates = 60000;
+
 void ExactScores(const std::vector<Slot> &slots, const Emissions &em, int32_t V,
                  const std::vector<int32_t> &which, double *l_can,
                  std::vector<double> *l_wild, std::vector<double> *l_del) {
   size_t n = slots.size();
-  std::vector<Lattice> lats;
-  lats.push_back(BuildLattice(slots));
-  for (int32_t i : which) {
-    std::vector<Slot> v = slots;
-    v[i] = WildSlot(slots[i]);
-    lats.push_back(BuildLattice(v));
-    v = slots;
-    v.erase(v.begin() + i);
-    lats.push_back(BuildLattice(v));
+  Lattice base = BuildLattice(slots);
+  {
+    std::vector<int32_t> offs;
+    Lattice one = ConcatLattices({base}, &offs);
+    *l_can = ForwardLog(one, em, Columns(one, V), offs)[0];
   }
-  std::vector<int32_t> offs;
-  Lattice big = ConcatLattices(lats, &offs);
-  std::vector<double> L = ForwardLog(big, em, Columns(big, V), offs);
-  *l_can = L[0];
   l_wild->assign(n, kNaN);
   l_del->assign(n, kNaN);
-  for (size_t q = 0; q != which.size(); ++q) {
-    (*l_wild)[which[q]] = L[1 + 2 * q];
-    (*l_del)[which[q]] = L[2 + 2 * q];
+  size_t per = static_cast<size_t>(
+      std::max(1, kExactStates / (2 * std::max(base.NumStates(), 1))));
+  for (size_t q0 = 0; q0 < which.size(); q0 += per) {
+    size_t q1 = std::min(which.size(), q0 + per);
+    std::vector<Lattice> lats;
+    for (size_t q = q0; q != q1; ++q) {
+      int32_t i = which[q];
+      std::vector<Slot> v = slots;
+      v[i] = WildSlot(slots[i]);
+      lats.push_back(BuildLattice(v));
+      v = slots;
+      v.erase(v.begin() + i);
+      lats.push_back(BuildLattice(v));
+    }
+    std::vector<int32_t> offs;
+    Lattice big = ConcatLattices(lats, &offs);
+    std::vector<double> L = ForwardLog(big, em, Columns(big, V), offs);
+    for (size_t q = q0; q != q1; ++q) {
+      (*l_wild)[which[q]] = L[2 * (q - q0)];
+      (*l_del)[which[q]] = L[1 + 2 * (q - q0)];
+    }
   }
 }
 

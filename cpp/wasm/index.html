@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pronunciation demo · Pronunciada</title>
+<link rel="preload" as="fetch" href="sentences.json" crossorigin>
+<link rel="preload" as="fetch" href="en-learner-1.json" crossorigin>
+<link rel="preload" as="fetch" href="en-learner-1.mp3" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet">
@@ -116,7 +119,7 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
         <button class="text" id="again" disabled hidden>Score again</button>
       </div>
       <div class="bar" id="bar" hidden><i></i></div>
-      <div id="status" role="status">Starting the scorer…</div>
+      <div id="status" role="status">Preparing practice…</div>
       <p class="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>Your audio stays on this device.</p>
     </section>
     <section class="panel analysis" id="result" aria-labelledby="result-title">
@@ -159,7 +162,6 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   Benchmark audio from <a target="_blank" rel="noopener" href="https://huggingface.co/datasets/google/fleurs">FLEURS</a>. Both under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</footer>
 </main>
 <script src="pronunciada.js"></script>
-<script src="app.js?v=2"></script>
-<script src="pronunciada-wasm-main.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

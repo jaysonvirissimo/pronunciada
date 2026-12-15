@@ -57,11 +57,25 @@ async function loadThreadedRuntime(model) {
   }
 }
 
-var Module = {
-  locateFile: (path) => path,
-  onRuntimeInitialized: () =>
-    start().catch(() => status('Could not load the sentences. Reload to try again.')),
-};
+// The example and sentence picker need no WebAssembly. Load Emscripten
+// once, alongside the model, only when someone actually wants to score.
+var Module;
+let runtime;
+function loadRuntime() {
+  if (!runtime) {
+    runtime = new Promise((resolve, reject) => {
+      Module = {locateFile: (path) => path, onRuntimeInitialized: resolve, onAbort: reject};
+      const script = document.createElement('script');
+      script.src = 'pronunciada-wasm-main.js';
+      script.onerror = reject;
+      document.head.append(script);
+    }).catch((error) => {
+      runtime = null;
+      throw error;
+    });
+  }
+  return runtime;
+}
 
 function status(text, frac) {
   if (el('status').textContent !== text) el('status').textContent = text;
@@ -144,8 +158,17 @@ async function start() {
   } catch (e) {
     cached = false;
   }
-  state.consented = cached;
   await chooseLanguage(first);
+  if (cached) {
+    // The site can prepare a hidden preview. Restore a cached model only
+    // when the demo is visible, and never race a manual setup click.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      if (!state.busy && !state.scorer) prepare();
+    });
+    observer.observe(document.documentElement);
+  }
 }
 
 function language() {
@@ -200,7 +223,10 @@ async function loadScorer(lang) {
   if (state.scorerLang === lang) return;
   const L = language();
   const bundleUrl = `models/pronunciada-${lang}.bin?v=1.3.0`; // the query keeps a browser from reusing a language file of an earlier build
-  const model = await fetchCached(MODEL_URL, 'the model', state.data.model_bytes);
+  const [model] = await Promise.all([
+    fetchCached(MODEL_URL, 'the model', state.data.model_bytes),
+    loadRuntime(),
+  ]);
   const bundle = await fetchCached(bundleUrl, L.name, L.bundle_bytes);
   status('Loading the model…');
   await new Promise((r) => setTimeout(r, 0));
@@ -773,6 +799,7 @@ el('seek').oninput = () => {
   view.wordOnly = false;
   draw();
 };
+start().catch(() => status('Could not load the sentences. Reload to try again.'));
 getExample();
 
 // ---- "measure this device"

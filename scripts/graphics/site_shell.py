@@ -76,6 +76,8 @@ def shell(*, path: str, title: str, desc: str, body: str, active: str = "", css:
     home = HOME.read_text(encoding="utf-8")
     base = re.search(r"<style>(.*?)</style>", home, re.S).group(1).replace("url(assets/", f"url({art}")
     fonts = "\n".join(re.findall(r'<link[^>]+fonts\.g[^>]+>', home))
+    if path == "demo/":
+        fonts = '<link rel="preconnect" href="https://demo.pronunciada.dev">\n' + fonts
     icons = (f'<link rel="icon" href="{art}favicon.svg" type="image/svg+xml">' if elsewhere else
              f'<link rel="icon" href="{prefix}assets/favicon.svg" type="image/svg+xml">\n'
              f'<link rel="icon" href="{prefix}assets/icon-192.png" type="image/png" sizes="192x192">\n'

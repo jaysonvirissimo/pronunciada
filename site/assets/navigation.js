@@ -48,13 +48,46 @@
   pages.set(path, first);
   if (session) history.scrollRestoration = 'manual';
 
-  async function load(next) {
+  // Prepare the lightweight practice UI after the current page has loaded.
+  // Reuse the same pending request if the visitor clicks during startup.
+  let pendingDemo;
+  function load(next) {
+    if (next !== demo) return fetchPage(next);
+    return (pendingDemo ??= fetchPage(demo).catch((error) => {
+      pendingDemo = null;
+      throw error;
+    }));
+  }
+
+  async function fetchPage(next) {
     if (pages.has(next)) return pages.get(next);
     const res = await fetch(next, {mode: 'same-origin', redirect: 'error'});
     if (!res.ok) throw Error('Page unavailable');
     const page = read(new DOMParser().parseFromString(await res.text(), 'text/html'));
     if (!pages.has(next)) pages.set(next, page);
     return pages.get(next);
+  }
+
+  async function warmDemo() {
+    if (session || document.hidden || navigator.connection?.saveData) return;
+    try {
+      const page = await load(demo);
+      if (session || document.body.contains(page.main)) return;
+      page.main.style.display = 'none';
+      document.body.append(page.main);
+    } catch {
+      // Normal navigation retries a failed speculative request.
+    }
+  }
+
+  if (!session) {
+    window.addEventListener('load', () => {
+      if (window.requestIdleCallback) requestIdleCallback(warmDemo, {timeout: 1000});
+      else setTimeout(warmDemo, 100);
+    }, {once: true});
+    const link = document.querySelector('header a[href$="/demo/"]');
+    link?.addEventListener('pointerenter', warmDemo, {once: true});
+    link?.addEventListener('focus', warmDemo, {once: true});
   }
 
   function leave(page) {

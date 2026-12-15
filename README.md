@@ -22,7 +22,7 @@
   <a href="https://pronunciada.dev/docs/">Docs</a>
 </p>
 
-**Pronunciada** scores each sound, word and sentence from a recording and its transcript. It runs offline on a CPU. Across [163 comparisons on learner speech](https://pronunciada.dev/benchmarks/), it had **119 significant wins and no significant losses**.
+Give **Pronunciada** a recording and its transcript. It scores each sound, word and sentence offline on a CPU. In [163 comparisons with five other systems](https://pronunciada.dev/benchmarks/) on learner speech, it had **119 significant wins and no significant losses**.
 
 https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
 
@@ -55,7 +55,7 @@ for sound in word.phones:
 
 ## How it works
 
-**We adapt one small speech model to ten languages.** [ZIPA](https://github.com/lingjzhu/zipa) listens without seeing the transcript. We freeze its weights and train a lightweight adapter for each language to correct recurring recognition errors. Dictionaries and hand-written rules specify which pronunciations fit the context.
+**Separating recognition from scoring lets us use one small speech model for ten languages.** [ZIPA](https://github.com/lingjzhu/zipa) listens without seeing the transcript. We keep its weights fixed and train a small adapter per language to correct recognition errors. Dictionaries and hand-written rules tell us which pronunciations fit the sentence.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/assets/readme-example-compact.jpg">
@@ -66,11 +66,11 @@ For each sound, Pronunciada weighs a match, a substitution and an omission. Huma
 
 ### Breakthroughs
 
-**Explicit rules beat learned variants.** When we learned acceptable pronunciations from native recordings, the scorer started excusing dropped sounds. Rules [caught errors more reliably](results/phase2_evidence.md#3-learned-variants) in English, Mandarin and Spanish.
+**Explicit rules beat learned variants.** Of 28 variants learned from native English speech, 25 allowed a sound to disappear. Our hand-written rules [caught errors more reliably](results/phase2_evidence.md#3-learned-variants) in English, Mandarin and Spanish.
 
-**Single words need a different scorer.** Cutting a word out of a sentence made its sounds harder to grade. Giving the recognizer its context back closed only a third of the gap. A scorer trained for isolated words [cut the pass rate for poor sounds from 49% to 37%](results/shortword_sounds.md) in English.
+**Single words need a different scorer.** When we cut English words out of sentences, the scorer accepted 49% of the sounds experts rated poor. Training on isolated words [brought that down to 37%](results/shortword_sounds.md) while the rejection rate for good sounds stayed near 4%.
 
-**The smaller model preserved more accuracy.** Our 71 MB build used 8-bit arithmetic and lost ground on six of 68 tests against the 260 MB original. Restoring 32-bit arithmetic and choosing 4 or 8 bits for each layer’s matrix weights gave us a [52 MB model with just one significant loss](results/small_model_2026-11-29.md).
+**The smaller model preserved more accuracy.** Our 71 MB build used 8-bit arithmetic and scored significantly worse than the 260 MB original on six of 68 tests. We restored 32-bit arithmetic and stored each layer’s matrix weights in 4 or 8 bits. The [52 MB model showed a significant drop on just one test](results/small_model_2026-11-29.md).
 
 ## Accuracy
 

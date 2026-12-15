@@ -1,127 +1,96 @@
 <!doctype html><meta charset="utf-8">
-<!-- A frame-addressable rendition of the Pipecat walkthrough's editor and terminal. -->
+<!-- A seekable editor and ANSI terminal. The two screens come from the same Python file. -->
 <style>
 /* FONTS */
 * {box-sizing:border-box}
-body {background:#7e99ae url("ALPINE") center/cover; margin:0; height:100vh; overflow:hidden;
-  color:#131416; --cobalt:#154bff; --muted:#6c7076; --red:#cc3424; --sheet:#fbfaf7;
-  font:450 32px/1.46 "Geist Mono", monospace; font-variant-ligatures:none}
-main {position:absolute; inset:8.5% 7.7%; border-radius:18px; background:var(--sheet);
-  box-shadow:0 12px 36px #0c0b1244, 0 2px 6px #0c0b1228, 0 0 0 1px #16161955; overflow:hidden}
-header {height:52px; border-bottom:1px solid #d3d2cf; background:#ecebe8; color:#585856;
-  display:flex; align-items:center; justify-content:center; font:500 23px Geist; letter-spacing:-.025em}
-nav {position:absolute; display:flex; gap:10px; left:22px}
-i {width:14px; height:14px; border-radius:50%; box-shadow:0 0 0 1px #2222 inset}
-aside {position:absolute; right:23px; font-size:21px; padding:5px 11px; border-radius:6px}
-aside b {font:490 20px "Geist Mono"}
-#editor {position:absolute; inset:88px 0 0; font-size:30px; line-height:57px; white-space:pre}
-.line {display:flex; padding-left:36px}
-.ln {display:inline-block; color:#868989; font-size:25px; width:51px}
-.active {background:#1345aa08}
-.blue, .active .ln, .fn {color:var(--cobalt)}
-.str {color:#007764}
-.kw {color:#6c44ba}
-.cursor {display:inline-block; width:3px; height:1.08em; transform:translateY(.13em); background:var(--cobalt)}
-#terminal {padding:45px 49px; white-space:pre; line-height:1.52}
-.output {display:grid; grid-template-columns:11ch 1fr; align-items:center; margin-top:28px;row-gap:9px}
-dt {color:var(--muted)}
-dd {margin:0}
-#audio {display:flex; align-items:center; height:1.9em}
-#wave {display:flex; gap:6px; width:345px; align-items:center; height:1.6em; margin-right:23px}
-#wave span {width:7px; border-radius:6px; background:var(--cobalt)}
-#file {font-size:.78em; color:var(--muted)}
-#reading {margin-bottom:19px}
-#word {margin-bottom:20px}
-#word span {margin-left:3ch}
-.sounds {display:grid; grid-template-columns:repeat(4, 9ch); grid-template-rows:1.6em}
-.sounds span {position:relative}
-.low {color:var(--red)}
-#mark {display:block; position:absolute; left:0; bottom:1px; height:3px; width:3ch; transform-origin:left; background:var(--red)}
-#mark::after {content:"lowest"; position:absolute; left:-.6ch; top:7px; font-size:.72em; letter-spacing:-.03em; color:var(--red)}
-#mouse {position:fixed; width:26px; height:37px; transform-origin:top left; filter:drop-shadow(0 1px 1.6px #0005)}
-@media(max-width:800px) {
-  main {inset:6% 5%;border-radius:16px}
-  header {height:52px; font-size:24px}
-  body {font-size:34px}
-  #terminal {padding:28px 36px}
-  .output {display:block; margin-top:18px}
-  dt {font-size:29px; letter-spacing:-.03em; line-height:1.38}
-  #audio {height:52px}
-  #file {font-size:23px}
-  #wave {width:268px; gap:4px; margin-right:18px}
-  #reading {white-space:normal; max-width:22ch; line-height:1.34; margin:6px 0 19px}
-  #word {margin:0 0 27px}
-  #word span {margin-left:2ch}
-  #levels {display:grid; grid-template-columns:7ch 1fr; align-items:center; row-gap:8px}
-  #levels .sounds {grid-template-columns:repeat(4, 5.2ch);grid-template-rows:1.55em}
-  #mark::after {left:-.35ch;font-size:.69em}
+body {background:linear-gradient(rgba(4,6,10,.34),rgba(4,6,10,.34)),#06080c url("GRADIENT") center/cover;
+     margin:0;height:100vh;color:#ececee;font-family:"Geist Mono",monospace;overflow:hidden}
+main {position:absolute;inset:38px 44px;border-radius:14px;background:rgba(9,11,16,.91);
+      border:1px solid #ffffff24;box-shadow:0 26px 60px #02040c80,inset 0 1px #ffffff0f;overflow:hidden}
+header {height:39px;border-bottom:1px solid #ffffff14;display:flex;align-items:center;
+       justify-content:center;font:440 15px Geist;color:#c1c6ce;letter-spacing:-.01em}
+.dots {position:absolute;left:19px;display:flex;gap:8px}
+.dots i {width:11px;height:11px;border-radius:50%;background:#ffffff33}
+#open {position:absolute;right:13px;display:grid;place-items:center;width:39px;height:30px;
+       color:#c7ceda;border-radius:5px}
+#open svg {width:19px}
+#mouse {position:absolute;left:0;top:0;filter:drop-shadow(0 2px 2px #0006);transform-origin:2px 2px}
+#code,#shell {position:absolute;white-space:pre;font-variant-ligatures:none}
+#code {top:61px;left:0;right:0;font:415 19.75px/30px "Geist Mono";letter-spacing:-.025em}
+.line {padding:0 25px}
+.num {display:inline-block;color:#707b88;font-size:.82em;line-height:1;width:39px;text-align:right;margin-right:29px}
+.active {background:#9ebdff0d}
+.active .num,.fn,.s31 {color:#7db8ff}
+.kw {color:#b1acfa}
+.str,.s32 {color:#5eead4}
+.s1 {font-weight:660}
+.s2 {color:#adb3bc}
+.s33 {color:#f4f4f6}
+#shell {left:27px;right:20px;top:70px;font:430 17.25px/24px "Geist Mono";letter-spacing:-.028em}
+#cmd {font-weight:525;color:#fcfcff}
+#output {margin:7px 0}
+#output div:empty {height:16px}
+.cursor {display:inline-block;height:1.03em;width:.52em;vertical-align:-.135em;background:#e8ebf1}
+@media(max-width:500px) {
+ main {inset:21px 17px;border-radius:11px}
+ header {height:40px;font-size:16px}
+ .dots {left:13px;gap:6px}
+ .dots i {width:9px;height:9px}
+ #open {right:7px}
+ #code {font:430 17.5px/24.7px "Geist Mono";letter-spacing:-.023em;top:61px}
+ .line {padding:0 8px}
+ .num {width:22px;margin-right:14px}
+ #shell {left:16px;right:14px;top:61px;font:440 16.5px/23px "Geist Mono";letter-spacing:-.02em}
+ #output {margin:10px 0}
+ #output div:empty {height:15px}
+ #output div:nth-child(10), #output div:nth-child(12) {margin-top:9px}
 }
 </style>
 <main>
-  <header><nav><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></nav><span id="title"></span><aside id="button"><b>&gt;_</b> Terminal</aside></header>
-  <div id="editor"></div>
-  <div id="terminal"><div id="prompt"></div><div class="output" id="output"></div></div>
+<header>
+ <div class="dots"><i></i><i></i><i></i></div>
+ <span id="title"></span>
+ <div id="open"><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+ <rect x="1" y="1" width="22" height="18" rx="3"/><path d="M6 6l4 4-4 4 M13 14h5"/></svg></div>
+</header>
+<div id="code"></div>
+<div id="shell"><div id="cmd"></div><div id="output"></div><div id="end">$ <span class="cursor"></span></div></div>
 </main>
-<svg viewBox="0 0 20 28" id="mouse"><path d="M2 2V22L7 17.3L10.43 25.38L14.12 23.76L10.72 15.94L17.72 15.65Z" fill="#0c0d0c" stroke="white" stroke-linejoin="round" stroke-width="1.8"/></svg>
+<svg id="mouse" width="22" height="31" viewBox="0 0 22 31"><path d="M1 1L1 25L7 19L12 30L17 27L12 17H21Z" fill="#08090e" stroke="#fff" stroke-linejoin="round" stroke-width="1.6"/></svg>
 <script>
-const $ = id => document.getElementById(id);
-function paint(id,visible) {$(id).style.visibility = visible ? "visible" : "hidden"}
-const smooth = (t, start, end) => {
-  const v = Math.max(0,Math.min(1,(t-start)/(end-start)));
-  return v*v*(3-2*v);
-};
-const move = (a,b,f) => a+(b-a)*f;
-const cursor = '<span class="cursor"></span>';
-const small = innerWidth <= 800;
-function init({lines,output,bars,words}) {
-  const [audio,sentence,word,sounds,scores] = output;
-  const lowest = scores.slice(1).map(parseFloat).indexOf(Math.min(...scores.slice(1).map(parseFloat)));
-  const column = row => row.slice(1).map((v,i)=>'<span id="'+row[0]+i+'">'+v+'</span>').join('');
-  $("editor").innerHTML = lines.map((s,i)=>'<div id="row'+i+'" class="line"><span class="ln">'+(i+1)+'</span><span id="code'+i+'">'+s+'</span></div>').join('');
-  $("output").innerHTML =
-    '<dt id="clip">Audio</dt><dd id="audio"><div id="wave">'+bars.map(h=>'<span style="height:'+h+'px"></span>').join('')+'</div><span id="file">'+audio[1]+'</span></dd>'+
-    '<dt id="sentence">Sentence</dt><dd id="reading">'+sentence.slice(1).map(w=>'<span>'+w+'</span>').join(' ')+'</dd>'+
-    '<dt id="focus">Word</dt><dd id="word">'+word[1]+'<span class="low">'+word[2]+'</span></dd>'+
-    '<div id="levels"><dt>Sound</dt><dd class="sounds">'+column(sounds)+'</dd><dt>Score</dt><dd class="sounds">'+column(scores)+'</dd></div>';
-  $("levels").style.display = small ? "grid" : "contents";
-  $("Score"+lowest).innerHTML += '<b id="mark"></b>';
-  const editorEnd = small ? 0 : 3.35;
-  const line = lines[6];
-  const expr = "scorer.score(audio, text)";
-  const cmd = "python score.py";
-  const ticks = [0,.11,.17,.23,.28,.35,.49,.57,.64,.73,.78,.86,.96,1.02,1.11];
-  window.seek = t => {
-    const shell = t>=editorEnd;
-    const elapsed = t-editorEnd;
-    $("title").textContent=shell?"score.py — Terminal":"score.py";
-    $("editor").style.display=shell?"none":"block";
-    $("terminal").style.display=shell?"block":"none";
-    paint("button",!shell);
-    if (!shell) {
-      const written = Math.min(expr.length, Math.floor(smooth(t,.24,1.89)*(expr.length+1)));
-      $("row6").className="line active";
-      $("code6").innerHTML = written===expr.length?line+cursor:"result = "+expr.slice(0,written)+cursor;
-      $("code7").style.opacity=written===expr.length ? 1 : .64;
-      const v=smooth(t,2.02,2.90);
-      const tap=smooth(t,3.02,3.12)-smooth(t,3.13,3.25);
-      $("mouse").style.transform='translate('+move(984,1082,v)+'px,'+move(416,87,v)+'px) scale('+(1-.14*tap)+')';
-      $("mouse").style.top="0";$("mouse").style.left="0";$("mouse").style.opacity=smooth(t,1.85,2.06);
-      $("button").style.background = tap>.08?"#bcc7dd":v>.96?"#d9d9d4":"transparent";
+const $=id=>document.getElementById(id);
+const cursor='<span class="cursor"></span>';
+const smooth=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
+function init({lines,index,typed,prefix,compact,output}) {
+  $("code").innerHTML=lines.map((line,i)=>
+    '<div class="line'+(i===index?' active':'')+'"><span class="num">'+(i+1)+'</span><span id="txt'+i+'">'+line+'</span></div>').join("");
+  $("output").innerHTML=output.map(line=>'<div>'+line+'</div>').join("");
+  const command='python score.py';
+  const keys=[.12,.22,.27,.36,.41,.46,.58,.72,.79,.88,.93,.98,1.15,1.21,1.29];
+  const tip=$("open").getBoundingClientRect();
+  window.seek=t=>{
+    const elapsed=t-3.6;
+    const terminal=elapsed>=0;
+    $("title").textContent=terminal?'Terminal':'score.py';
+    $("open").style.visibility=terminal?'hidden':'visible';
+    $("code").style.display=terminal?'none':'block';
+    $("shell").style.display=terminal?'block':'none';
+    const move=smooth(t,2.4,3.15),click=smooth(t,3.28,3.36)-smooth(t,3.4,3.5);
+    const x=tip.left+19-(1-move)*(compact?61:155);
+    const y=tip.top+13+(1-move)*(compact?194:173);
+    $("mouse").style.opacity=terminal?0:smooth(t,2.33,2.5);
+    $("mouse").style.transform='translate('+x+'px,'+y+'px) scale('+(1-.15*click)+')';
+    $("open").style.background=move>.984?(click>.1?'#ffffff38':'#ffffff20'):'transparent';
+    if (!terminal) {
+      const n=Math.min(typed.length,prefix+Math.floor(smooth(t,.22,1.92)*(typed.length-prefix+1)));
+      $("txt"+index).innerHTML=(n===typed.length?lines[index]:typed.slice(0,n))+cursor;
       return;
     }
-    $("mouse").style.opacity=0;
-    const n=ticks.filter(v=>v<=elapsed-.12).length;
-    $("prompt").innerHTML='<span class="blue">$ </span>'+cmd.slice(0,n)+(elapsed<1.57?cursor:"");
-    const now=elapsed-1.87;
-    const duration=words[words.length-1].end-words[0].start;
-    for(const id of ["clip","audio","sentence","reading"]) paint(id,now>=0);
-    [...$("wave").children].forEach((s,i)=>s.style.opacity=now>i*duration/bars.length?1:.14);
-    [...$("reading").children].forEach((s,i)=>s.style.color=now>=words[i].start-words[0].start && now<words[i].end-words[0].start?"#154bff":"#131416");
-    const show=now-duration;
-    for(const id of ["word","focus"])paint(id,show>=.11);
-    paint("levels",show>=.63);
-    $("Sound"+lowest).className=$("Score"+lowest).className=show>=1.42?"low":"";
-    $("mark").style.transform="scaleX("+smooth(show,1.43,1.65)+")";
+    const n=keys.filter(time=>elapsed>=time).length;
+    $("cmd").innerHTML='$ '+command.slice(0,n)+(elapsed<1.52?cursor:'');
+    const show=elapsed-1.97;
+    [...$("output").children].forEach((e,i)=>e.style.visibility=show>=i*.038?'visible':'hidden');
+    $("end").style.visibility=show>=output.length*.038?'visible':'hidden';
   };
 }
 </script>

@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://pronunciada.dev/">
     <picture>
-      <source media="(max-width: 640px)" srcset="docs/assets/readme-compact.jpg">
+      <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-compact.jpg">
       <img src="docs/assets/readme-cover.jpg" width="100%" alt="Pronunciada — On-device pronunciation scoring in 10 languages with a 52 MB model">
     </picture>
   </a>
@@ -27,17 +27,18 @@
 https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
 
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-figures-compact.jpg">
-  <img src="docs/assets/readme-figures.jpg" width="100%" alt="In our comparisons, Pronunciada ranked first for sentence accuracy on speechocean762 and OMPAL. It had 119 significant wins and no significant losses across 163 comparisons. It ran at 39 times real time on iPhone 17 Pro Max.">
+  <source media="(max-width: 558px), (min-width: 768px) and (max-width: 832px)" srcset="docs/assets/readme-metrics-compact.jpg">
+  <source media="(max-width: 1160px)" srcset="docs/assets/readme-metrics-medium.jpg">
+  <img src="docs/assets/readme-metrics.jpg" width="100%" alt="119 significant wins and no significant losses on learner speech. First for sentence accuracy among the systems we tested on speechocean762 and OMPAL. 65 times real time on an Apple M3 Pro CPU.">
 </picture>
 
 ## Accuracy
 
-We compared sentence scores with human ratings for seven systems in English and four in Mandarin. Each mark below represents one of [163 paired tests on learner speech](https://pronunciada.dev/benchmarks/).
+We ranked seven systems in English and four in Mandarin by how closely their sentence accuracy scores matched human ratings. The chart covers [all 163 paired tests on learner speech](https://pronunciada.dev/benchmarks/).
 
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-results-compact.jpg">
-  <img src="docs/assets/readme-results.jpg" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 19 of 27, TonePerfect 14 of 19, Chivox 17 of 18, Lingolix 10 of 12. Of 163 tests, 119 were wins, 44 showed no significant difference and none were losses.">
+  <source media="(max-width: 660px), (min-width: 768px) and (max-width: 920px)" srcset="docs/assets/chart-headtohead-119-compact.png">
+  <img src="docs/assets/chart-headtohead-119-3.png" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 19 of 27, TonePerfect 14 of 19, Chivox 17 of 18, Lingolix 10 of 12. Of 163 tests, 119 were wins, 44 showed no significant difference and none were losses.">
 </picture>
 
 <details>
@@ -62,7 +63,7 @@ Rankings cover the configurations in [our benchmark](https://pronunciada.dev/ben
 
 Each comparison uses a paired test at `p < 0.05` without adjustment for multiple tests.
 
-The [overall score](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk) measures how often two recordings are ranked in the expected order. ZIPA alone scored **0.621** across six languages. Pronunciada scored **0.831**. Each row below uses only the tests both systems ran.
+The [overall score](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk) measures how often two recordings are ranked in the expected order. Each row below uses only the tests both systems ran.
 
 | System | Languages | Pronunciada | Other system |
 | --- | ---: | ---: | ---: |
@@ -83,8 +84,8 @@ The [overall score](results/learner_benchmark.md#overall-multilingual-score-as-p
 In a [controlled test](results/azure_swap.md#what-was-tested), we changed one sound in one word of the transcript. Pronunciada scored higher than Azure on detection AUC in **all ten languages**. The difference was significant in nine. The chart includes [all 84 comparisons with Azure](results/SCOREBOARD.md).
 
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-azure-compact.jpg">
-  <img src="docs/assets/readme-azure.jpg" width="100%" alt="Against Azure, Pronunciada won 52 of 84 comparisons, 32 showed no significant difference and none were losses. English 13 of 19, Mandarin 7 of 16, German 5 of 7, Korean 3 of 6. Japanese, Spanish, French, Italian, Portuguese and Russian each had 4 wins out of 6.">
+  <source media="(max-width: 660px), (min-width: 768px) and (max-width: 920px)" srcset="docs/assets/chart-azure-52-compact.png">
+  <img src="docs/assets/chart-azure-52-3.png" width="100%" alt="Against Azure, Pronunciada won 52 of 84 comparisons, 32 showed no significant difference and none were losses. English 13 of 19, Mandarin 7 of 16, German 5 of 7, Korean 3 of 6. Japanese, Spanish, French, Italian, Portuguese and Russian each had 4 wins out of 6.">
 </picture>
 
 </details>
@@ -108,7 +109,7 @@ We timed 200 English recordings averaging 3.4 seconds with the model already loa
 
 ## Quick start
 
-Try the [recording from the film](https://pronunciada.dev/samples/en-learner-1.mp3). The [raters](site/samples/ATTRIBUTION.md) marked a missing **l** in *float*.
+Try the [recording from the film](https://pronunciada.dev/samples/en-learner-1.mp3). The [raters](site/samples/en-learner-1.json) marked a missing **/l/** in *float*.
 
 ```sh
 pip install pronunciada
@@ -119,10 +120,10 @@ pronunciada check en-learner-1.mp3 "It was a beautiful day for a float" --lang e
 The [model](https://huggingface.co/kimitonatsu/pronunciada) downloads on first use. Save [score.py](docs/examples/score.py) beside the MP3 and run `python score.py`.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (max-width: 640px)" srcset="docs/assets/readme-walkthrough-compact.jpg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-walkthrough.jpg">
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-walkthrough-compact.gif">
-  <img src="docs/assets/readme-walkthrough.gif" width="100%" alt="Running score.py on the learner recording. The word float scores 9%. Its sound scores are /f/ 84%, /l/ 26%, /oʊ/ 35% and /t/ 57%.">
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 579px), (prefers-reduced-motion: reduce) and (min-width: 768px) and (max-width: 849px)" srcset="docs/assets/readme-terminal-compact.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-terminal.png">
+  <source media="(max-width: 579px), (min-width: 768px) and (max-width: 849px)" srcset="docs/assets/readme-terminal-compact.gif">
+  <img src="docs/assets/readme-terminal.gif" width="100%" alt="Running score.py on the learner recording prints the terminal report. Sentence 75%, accuracy 7.8/10, fluency 8.6/10. The words beautiful, a and float score 64%, 78% and 9%. For float the sounds score /f/ 84%, /l/ 26%, /oʊ/ 35% and /t/ 57%.">
 </picture>
 
 <details>
@@ -147,41 +148,21 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 ## How it works
 
-**We adapt one small speech model to ten languages.** [ZIPA](https://github.com/lingjzhu/zipa) recognizes sounds without seeing the prompt. We freeze its weights and train a small adapter per language. Rules and dictionaries define valid pronunciations.
-
-In [*It was good for me*](https://pronunciada.dev/samples/en-clean.mp3), [English rules](pronunciada/text/en.py) allow a full or reduced vowel in *was*. Now change one letter in the prompt.
+**All ten languages share one [52 MB speech model](results/small_model_2026-11-29.md).** [ZIPA](https://github.com/lingjzhu/zipa) predicts sounds from the recording alone. A [66–722 KB adapter](pronunciada/data/adapters/) adjusts those predictions for each language without retraining ZIPA.
 
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-comparison-compact.jpg">
-  <img src="docs/assets/readme-comparison.jpg" width="100%" alt="One recording of 'It was good for me' scored against two transcripts. With good as the target, the word scores 99%. Change only the target to wood and it scores below 1%. Every other word scores at least 97% in both readings.">
+  <source media="(max-width: 640px), (min-width: 768px) and (max-width: 905px)" srcset="docs/assets/readme-architecture-compact.svg">
+  <img src="docs/assets/readme-architecture.svg" width="100%" alt="ZIPA and a language adapter estimate sound probabilities from the audio. A dictionary and language rules turn the transcript into allowed pronunciations. CTC alignment matches the two. Calibration combines this evidence with tone, stress and length to score each sound, word and sentence.">
 </picture>
 
-The audio stays the same. The /g/ in *good* can't stand in for /w/, so the word score drops from **99% to under 1%**. Pronunciada aligns the allowed pronunciations to the audio, checks for missing or substituted sounds and estimates [what a human rater would accept](docs/DESIGN.md).
+Dictionaries and [language rules](pronunciada/text/) tell the [aligner](pronunciada/align.py) which variations to allow. In the example above, *was* can have a full or reduced vowel, but *float* needs the /l/. [Calibration](docs/SCORES.md) combines sound evidence with cues like stress and tone to estimate what a human rater would accept.
 
-<details>
-<summary>Run the same comparison</summary>
-
-```sh
-curl -fLO https://pronunciada.dev/samples/en-clean.mp3
-```
-
-```python
-from pronunciada import Scorer
-
-scorer = Scorer("en")
-for target in ("good", "wood"):
-    result = scorer.score("en-clean.mp3", f"It was {target} for me")
-    print(target, f"{result.words[2].prob:.2%}")
-```
-
-The spectrogram shows the [speechocean762 recording](site/samples/ATTRIBUTION.md) with word boundaries from `scorer.timings()` on the original transcript.
-
-</details>
+On our [six-language benchmark](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk), Pronunciada ranked **83.1%** of recording pairs correctly on average, compared with **62.1%** for ZIPA alone.
 
 ## Languages
 
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-languages-compact.jpg">
+  <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-languages-compact.jpg">
   <img src="docs/assets/languages.jpg" width="100%" alt="English, Mandarin, Japanese, Spanish, French, German, Italian, Brazilian Portuguese, Russian and Korean.">
 </picture>
 

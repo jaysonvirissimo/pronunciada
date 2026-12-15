@@ -91,7 +91,10 @@ def main() -> None:
         rows = [ln.split("\t") for ln in (work / "list_e2e.tsv").read_text(encoding="utf-8").splitlines() if ln]
         wav0, tgt0 = rows[0][0], rows[0][1]
         write_pcm16(Path(wav0), d / "samples" / f"{lang}.wav")
-        shutil.copy(tgt0, d / "samples" / f"{lang}.target.json")
+        # made again from the text, so the target has what today's text front-end writes
+        text0 = json.loads(Path(tgt0).read_text(encoding="utf-8"))["text"]
+        (d / "samples" / f"{lang}.target.json").write_text(json.dumps(target_for(text0, lang), ensure_ascii=False),
+                                                           encoding="utf-8")
         t = d / "tests" / lang
         t.mkdir(parents=True, exist_ok=True)
         manifest["clips"][lang] = []

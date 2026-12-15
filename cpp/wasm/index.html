@@ -98,7 +98,7 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
         </button>
         <form id="typed" hidden>
           <textarea id="typedtext" rows="2" required placeholder="Type a sentence" aria-label="Your own sentence"></textarea>
-          <div class="row"><small>Only this text goes to the server to look up sounds.</small>
+          <div class="row"><small id="typednote">Your text stays on this device.</small>
           <button id="typedgo" class="dark" type="submit">Use sentence</button></div>
           <div id="typedmsg" role="status"></div>
         </form>

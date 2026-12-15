@@ -1,13 +1,18 @@
 // The local page: pick a language, read a sentence, record, see the word and
 // sound probabilities. Everything runs in this page. The expected sounds of
-// every sentence were computed beforehand (sentences.json); the browser never
-// runs a text front-end.
+// every sample sentence were computed beforehand (sentences.json). A sentence the
+// visitor types is turned into its expected sounds in the page too, by the
+// library's own text code running in a worker (text-worker.js).
 
 // Where the page gets what it does not carry itself. MODEL_URL: the 52 MB speech model (too large
 // for a page asset on some hosts; it may sit on another site, fetched with CORS and no
-// credentials). TARGETS_URL: the text server that turns a typed sentence into its expected sounds
-// (scripts/text_targets_server.py); empty = no typing box, the page needs no server.
+// credentials). TEXT_WORKER: the worker that turns a typed sentence into its expected sounds on the
+// device; it needs the text/ folder (scripts/make_text_bundle.py). TARGETS_URL: a text server that
+// does the same (scripts/text_targets_server.py), used only when text/ is absent. With neither,
+// there is no typing box.
 const MODEL_URL = 'models/model.onnx';
+const TEXT_WORKER = 'text-worker.js';
+const TEXT_MANIFEST = 'text/manifest.json';
 const TARGETS_URL = '';
 const MAX_TYPED = 200;
 const MAX_RECORD_MS = 30000; // a recording is stopped and scored after this long
@@ -183,6 +188,7 @@ async function chooseLanguage(lang) {
   state.sentence = 0;
   el('typedtext').value = '';
   el('typedtext').lang = lang;
+  typedNote();
   el('facts').hidden = true;
   el('benchStatus').textContent = '';
   changeSentence(0);
@@ -222,7 +228,7 @@ el('load').onclick = prepare;
 async function loadScorer(lang) {
   if (state.scorerLang === lang) return;
   const L = language();
-  const bundleUrl = `models/pronunciada-${lang}.bin?v=1.3.0`; // the query keeps a browser from reusing a language file of an earlier build
+  const bundleUrl = `models/pronunciada-${lang}.bin?v=1.4.0`; // the query keeps a browser from reusing a language file of an earlier build
   const [model] = await Promise.all([
     fetchCached(MODEL_URL, 'the model', state.data.model_bytes),
     loadRuntime(),
@@ -310,7 +316,75 @@ function typedMessage(text, bad) {
   m.classList.toggle('bad', !!bad);
 }
 
+// ---- the visitor's own sentence: its sounds are worked out in the page
+
+const reader = {manifest: null, worker: null, calls: new Map(), next: 1, ready: new Set(), onStatus: null};
+
+// what a first sentence in this language still has to download, in bytes (0 once it is loaded)
+function readerDownload(lang) {
+  const m = reader.manifest;
+  if (!m || !m.languages[lang] || reader.ready.has(lang)) return 0;
+  return (reader.ready.size ? 0 : m.shared.bytes) + m.languages[lang].bytes;
+}
+
+function typedNote() {
+  const need = readerDownload(state.lang);
+  el('typednote').textContent = !reader.manifest
+    ? 'Only this text goes to the server to look up sounds.'
+    : need
+      ? `Your text stays on this device. The first sentence downloads a text reader (${mb(need)}).`
+      : 'Your text stays on this device.';
+}
+
+// The sentence's expected sounds from the worker. Throws an Error whose `kind` is 'rejected' (the
+// text cannot be used; `message` says why) or 'engine' (the text reader could not run here).
+function localTarget(sentence, lang, onStatus) {
+  const fail = (kind, message) => Object.assign(new Error(message), {kind});
+  if (!reader.worker) {
+    const w = new Worker(TEXT_WORKER, {type: 'module'});
+    w.onmessage = (e) => {
+      const m = e.data;
+      if (m.starting) return reader.onStatus && reader.onStatus('Loading the text reader…');
+      if (m.progress) {
+        return reader.onStatus && reader.onStatus(`Downloading the text reader: ${mb(m.progress.done)} of ${mb(m.progress.total)}`);
+      }
+      const call = reader.calls.get(m.id);
+      if (!call) return undefined;
+      reader.calls.delete(m.id);
+      if (m.error) return call.reject(fail('engine', m.error));
+      if (m.status === 200) {
+        reader.ready.add(call.lang);
+        return call.resolve(m.body);
+      }
+      const rejected = m.status >= 400 && m.status < 500;
+      return call.reject(fail(rejected ? 'rejected' : 'engine', (m.body && m.body.error) || 'the text could not be read'));
+    };
+    w.onerror = () => {
+      for (const call of reader.calls.values()) call.reject(fail('engine', 'the text reader stopped'));
+      reader.calls.clear();
+      reader.worker = null;
+      w.terminate();
+    };
+    reader.worker = w;
+  }
+  reader.onStatus = onStatus;
+  return new Promise((resolve, reject) => {
+    const id = reader.next++;
+    reader.calls.set(id, {resolve, reject, lang});
+    reader.worker.postMessage({id, text: sentence, lang});
+  });
+}
+
 el('write').hidden = !TARGETS_URL;
+fetch(TEXT_MANIFEST)
+  .then((r) => (r.ok ? r.json() : null))
+  .then((m) => {
+    if (!m || !m.languages || typeof Worker === 'undefined') return;
+    reader.manifest = m;
+    el('write').hidden = false;
+    typedNote();
+  })
+  .catch(() => {});
 el('typedtext').maxLength = MAX_TYPED;
 el('typed').onsubmit = async (e) => {
   e.preventDefault();
@@ -323,11 +397,13 @@ el('typed').onsubmit = async (e) => {
   }
   const lang = state.lang;
   setBusy(true);
-  typedMessage('Looking up the sounds of your sentence…');
+  typedMessage('Working out the sounds of your sentence…');
   try {
-    const target = await requestTarget(TARGETS_URL, text, lang, {
-      onSlow: () => typedMessage('Still waiting for the server; the first answer can take a few seconds…'),
-    });
+    const target = reader.manifest
+      ? await localTarget(text, lang, (m) => typedMessage(m))
+      : await requestTarget(TARGETS_URL, text, lang, {
+          onSlow: () => typedMessage('Still waiting for the server; the first answer can take a few seconds…'),
+        });
     state.typed = {text, target};
     changeSentence(-1);
     el('sentence').focus();
@@ -335,6 +411,8 @@ el('typed').onsubmit = async (e) => {
     typedMessage(
       err.kind === 'rejected'
         ? `This sentence cannot be used: ${err.message}.`
+        : err.kind === 'engine'
+          ? 'The text reader could not run on this device. The sample sentences still work.'
         : err.kind === 'timeout'
           ? 'The server did not answer in time. Please try again; the sample sentences still work.'
           : 'The sentence server could not be reached. The sample sentences still work.',
@@ -342,6 +420,7 @@ el('typed').onsubmit = async (e) => {
     );
   } finally {
     setBusy(false);
+    typedNote();
   }
 };
 

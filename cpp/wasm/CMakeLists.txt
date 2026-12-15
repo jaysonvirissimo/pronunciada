@@ -112,6 +112,8 @@ install(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../site/samples/en-learner-1.json"
     "app.js"
     "pronunciada.js"
+    "text-engine.mjs"
+    "text-worker.js"
     "logo-light.svg"
     "selftest.html"
     "selftest.js"

@@ -3,6 +3,13 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
+## Unreleased
+
+- Browser demo: a sentence you type is turned into its expected sounds on your device, in all ten
+  languages, by the library's own text code running in the page (Pyodide). The demo no longer sends
+  the text to a server. Same answers as the Python library on 3,876 test sentences
+  (`docs/CPP_DEMO_DEPLOY.md`).
+
 ## 1.4.0 (2026-12-14)
 
 - Experimental: `Scorer.live(text)` marks words as correct while the speaker is still reading. On

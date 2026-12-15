@@ -14,7 +14,7 @@ import json
 import re
 
 from common import ROOT
-from site_shell import DEMO, GITHUB, fill_home, shell
+from site_shell import DEMO, GITHUB, demo_page, fill_home, shell
 
 SAMPLES = ROOT / "site/samples"
 esc = html.escape
@@ -407,7 +407,7 @@ def fill(name: str, block: str) -> None:
 
 
 SITE = "https://pronunciada.dev/"
-PATHS = ("", "benchmarks/", "benchmarks/languages/", "benchmarks/device/", "benchmarks/method/", "samples/", "docs/")
+PATHS = ("", "benchmarks/", "benchmarks/languages/", "benchmarks/device/", "benchmarks/method/", "samples/", "demo/", "docs/")
 
 
 def jsonld() -> str:
@@ -445,6 +445,9 @@ if __name__ == "__main__":
     fill("jsonld", jsonld())
     crawl_files()
     (SAMPLES / "index.html").write_text(samples_page(), encoding="utf-8")
+    demo = ROOT / "site/demo/index.html"
+    demo.parent.mkdir(parents=True, exist_ok=True)
+    demo.write_text(demo_page(), encoding="utf-8")
     out = ROOT / "site/docs/index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(docs_page(), encoding="utf-8")

@@ -11,3 +11,8 @@ next to the page by `scripts/make_cpp_demo.py` (none of them is kept in git).
 | `samples/<lang>.wav`, `samples/<lang>.target.json` | one recording per language for "measure this device" |
 | `sentences.json` | the sentences shown on the page with their expected sounds |
 | `tests/` | the WebAssembly check (`selftest.html`) |
+
+The interactive learner example uses the same audio and precomputed scores as the
+[English sample](../../../site/samples/en-learner-1.json) on the main site.
+CMake installs the MP3 and JSON next to the demo so the example works before the model download.
+See [sample credits](../../../site/samples/ATTRIBUTION.md) for the source and license.

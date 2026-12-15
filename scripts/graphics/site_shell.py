@@ -13,7 +13,7 @@ from common import ROOT
 
 HOME = ROOT / "site/index.html"
 GITHUB = "https://github.com/moglearn/pronunciada"
-DEMO = "https://demo.pronunciada.dev/"
+DEMO = "https://pronunciada.dev/demo/"
 SITE = "https://pronunciada.dev/"
 PAGES = (("benchmarks", "Benchmarks", "benchmarks/"), ("samples", "Samples", "samples/"), ("demo", "Demo", DEMO), ("docs", "Docs", "docs/"))
 esc = html.escape
@@ -106,7 +106,8 @@ def shell(*, path: str, title: str, desc: str, body: str, active: str = "", css:
 {body}
 {footer(prefix, art if elsewhere else None)}
 </main>
-{f"<script>{script}</script>" if script else ""}{tail}
+{f"<script data-page-init>{script}</script>" if script else ""}{tail}
+{'' if elsewhere else '<script defer src="/assets/navigation.js"></script>'}
 </body>
 </html>
 """
@@ -117,6 +118,23 @@ def tabs(items: tuple[tuple[str, str], ...], current: str) -> str:
     return ('<nav class="tabs" aria-label="Benchmark pages">'
             + "".join(f'<a href="{href}"{CURRENT if name == current else ""}>{name}</a>' for href, name in items)
             + "</nav>")
+
+
+def demo_page() -> str:
+    """Give the hosted scorer its own site route with a persistent frame."""
+    return shell(
+        path="demo/", title="Pronunciation demo", active="demo", main_class="scorer",
+        desc="Read a sentence aloud and inspect each word and sound. Your audio stays on your device.",
+        body=('<iframe title="Pronunciation demo" src="https://demo.pronunciada.dev/?embed=1" '
+              'allow="microphone; autoplay"></iframe>'),
+        css="""
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.top{flex:none}
+main.scorer{width:100%;max-width:none;flex:1;min-height:0;padding:0;margin:0}
+.scorer iframe{width:100%;height:100%;border:0;display:block}
+.scorer footer{display:none}
+""",
+    )
 
 
 def fill_home() -> None:

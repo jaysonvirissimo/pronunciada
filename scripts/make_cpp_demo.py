@@ -35,7 +35,8 @@ NAMES = {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", 
          "ja": "日本語", "ko": "한국어", "pt": "Português", "ru": "Русский", "zh": "中文"}
 # short everyday sentences, written for this page
 SENTENCES = {
-    "en": ["Good morning, how are you today?", "The weather is lovely this afternoon.",
+    "en": ["It was a beautiful day for a float.", "Good morning, how are you today?",
+           "The weather is lovely this afternoon.",
            "I would like a cup of coffee, please."],
     "de": ["Guten Morgen, wie geht es dir?", "Das Wetter ist heute sehr schön.",
            "Ich hätte gern eine Tasse Kaffee."],

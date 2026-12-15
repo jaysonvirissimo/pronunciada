@@ -1,26 +1,25 @@
-"""Draw the README figures without rebuilding the website.
+"""Build the responsive README artwork. The charts use the same data as the benchmark page.
 
-    python scripts/graphics/make_readme.py     # numpy, soundfile, Chrome/Chromium, ffmpeg
+    python scripts/graphics/make_readme.py
 
-The cover is an illustration. Both waveforms use the learner's recording
-and the actual word boundaries in site/samples/en-learner-1.json.
+Requires the tools in common.py, CJK system fonts, uharfbuzz, fonttools and
+the released pronunciada package for the two scores and word boundaries.
+The terminal loop has a separate renderer in make_walkthrough.py.
 """
 
 from __future__ import annotations
 
 import html
-import json
 import math
-from itertools import pairwise
+from functools import lru_cache
 
 import numpy as np
-import soundfile as sf
 from common import ROOT, font_css, render
 
 ASSETS = ROOT / "docs/assets"
-SAMPLE = ROOT / "site/samples/en-learner-1"
 WIDTH = 1200
-BLUE, MINT = "#96bfff", "#85f1d9"
+MINT = "#79f4d7"
+SKY = "#a9bdff"
 GRAIN = """
 <svg width="100%" height="100%" style="mix-blend-mode:overlay;opacity:.42">
   <filter id="grain">
@@ -32,13 +31,13 @@ GRAIN = """
 """
 
 
-def page(background: str, body: str) -> str:
+def page(background: str, body: str, *, grain=False) -> str:
     return f"""<!doctype html><meta charset="utf-8"><style>
     {font_css()}
     * {{margin:0;box-sizing:border-box}}
     body {{height:100vh;font-family:Geist,sans-serif;color:white;overflow:hidden;background:{background}}}
     svg,div {{position:absolute}}
-    </style>{GRAIN}{body}"""
+    </style>{GRAIN if grain else ""}{body}"""
 
 
 def cover(compact: bool = False) -> str:
@@ -87,142 +86,258 @@ def cover(compact: bool = False) -> str:
     <div style="left:{x}px;top:{stats}px;font-size:29px;letter-spacing:-.022em;color:#bfd8ff">
       10 languages &nbsp;·&nbsp; 52 MB model
     </div>""",
+        grain=True,
     )
 
 
-# The labels also select the two regions colored on the device screens.
-COLORS = {"beautiful": BLUE, "float": MINT}
-PANEL = """
-  radial-gradient(ellipse 52% 94% at 11% -20%,#173f80,transparent 89%),
-  radial-gradient(ellipse 52% 116% at 105% -10%,#125058,transparent 89%),#060b17"""
+# Use the original Pronunciada backdrop. Keep labels as SVG text until the final
+# render so that portrait layouts can follow the same data without shrinking it.
+def backdrop(width, height, parts, shade=0.42):
+    gradient = (ROOT / "site/assets/gradient.jpg").as_uri()
+    bg = f"linear-gradient(rgb(3 8 20 / {shade}),rgb(3 8 20 / {shade})),#040819 url('{gradient}') center/cover"
+    return page(bg, f'<svg viewBox="0 0 {width} {height}">{"".join(parts)}</svg>'), width, height
 
 
-def sample_bars(count: int, spacing: float = 1):
-    """Clip to the sentence and map the word boundaries to a 0–1 horizontal scale."""
-    words = json.loads(SAMPLE.with_suffix(".json").read_text(encoding="utf-8"))["result"]["words"]
-    audio, rate = sf.read(SAMPLE.with_suffix(".mp3"), always_2d=True)
-    mono = audio.mean(axis=1)
-    start, end = words[0]["start"] - 0.08, words[-1]["end"] + 0.08
-    # Peak levels in equal time intervals. Compress the range so quieter sounds stay visible.
-    edges = np.linspace(start, end, count + 1)
-    peaks = np.array([np.abs(mono[round(a * rate) : round(b * rate)]).max() for a, b in pairwise(edges)])
-    bars = []
-    for i, level in enumerate((peaks / peaks.max()) ** 0.63):
-        second = (edges[i] + edges[i + 1]) / 2
-        color = next(
-            (COLORS[w["text"]] for w in words if w["text"] in COLORS and w["start"] <= second <= w["end"]),
-            "#8a9dbb",
-        )
-        h = max(5, 108 * level)
-        bars.append(
-            f'<path d="M{(i + 0.5) * spacing:.1f} {-h / 2:.1f}v{h:.1f}" stroke="{color}" stroke-width="{spacing * 0.54:.1f}"/>'
-        )
-    regions = [
-        (w["text"], (w["start"] - start) / (end - start), (w["end"] - start) / (end - start)) for w in words
-    ]
-    return "".join(bars), regions
+def label(x, y, text, size, weight=420, color="white", anchor="start", tracking=-0.022, mono=False):
+    face = "Geist Mono" if mono else "Geist"
+    return (
+        f'<text x="{x}" y="{y}" font-family="{face}" font-size="{size}" font-weight="{weight}" '
+        f'fill="{color}" text-anchor="{anchor}" letter-spacing="{tracking}em">{html.escape(str(text))}</text>'
+    )
 
 
-def example(compact: bool = False) -> str:
-    count = 78 if compact else 113
-    bars, regions = sample_bars(count, (WIDTH - 92) / count)
-    parts = [f'<g transform="translate(46 147)" stroke-linecap="round">{bars}</g>']
-    labels = {
-        "beautiful": (305, "Natural variation", "The /t/ can be a quick tap [ɾ]."),
-        "float": (892, "Missing sound", "The learner left out the /l/."),
+def proof_points(compact):
+    import make_benchmarks as bench
+
+    # Use the same task and metric on both datasets.
+    groups = {
+        "speechocean762 test": (bench.OP, bench.OPD, bench.AZ, bench.LX, bench.TP, bench.CX),
+        "OMPAL test (Mandarin": (bench.AZ, bench.TP, bench.CX),
     }
-
-    def text(cx, cy, message, size, color="#fff", weight=410):
-        parts.append(
-            f'<text x="{cx}" y="{cy}" font-size="{size}" font-weight="{weight}" fill="{color}" '
-            f'text-anchor="middle" letter-spacing="-.03em">{html.escape(message)}</text>'
-        )
-
-    for word, start, end in regions:
-        a, b = round(46 + (WIDTH - 92) * start), round(46 + (WIDTH - 92) * end)
-        mid = round((a + b) / 2)
-        if word not in labels:
-            if not compact:
-                text(mid, 64, word, 32, "#ced6e5")
-            continue
-        color = COLORS[word]
-        cx, title, caption = labels[word]
-        text(mid, 64, word, 52 if compact else 33, color, 540)
-        parts.append(
-            f'<path d="M{a} 211v10H{b}v-10 M{mid} 221v14Q{mid} 249 {mid - 14} 249H{cx + 14}'
-            f'Q{cx} 249 {cx} 263v11" stroke="{color}" stroke-opacity=".78" stroke-width="2" fill="none"/>'
-        )
-        text(cx, 338 if compact else 326, title, 57 if compact else 42, color, 510)
+    for dataset, systems in groups.items():
+        row = bench.find(dataset, "Pearson", "sentence accuracy")
+        # Compare each provider on exactly the recordings it scored.
+        for system in systems:
+            delta, p = bench.diff(bench.own_row(row, system), system)
+            if delta is None or delta <= 0 or p is None or p >= 0.05:
+                raise ValueError(f"Recheck the {dataset} sentence accuracy ranking")
+    losses, _, wins, _, _ = bench.tally()
+    # iPhone 17 Pro Max, 4 threads, first pass in docs/CPP_PHONE_MEASUREMENT.md.
+    figures = [
+        ("#1", "speechocean762 · OMPAL"),
+        (f"{wins}–{len(losses)}", "Significant wins / losses"),
+        ("39×", "Real time on iPhone"),
+    ]
+    parts = []
+    for i, (number, name) in enumerate(figures):
         if compact:
-            lines = (
-                ("The /t/ can be", "a quick tap [ɾ].")
-                if word == "beautiful"
-                else ("The learner", "left out the /l/.")
-            )
-            text(cx, 410, lines[0], 48)
-            text(cx, 467, lines[1], 48)
+            y = 104 + i * 112
+            parts.append(label(42, y, number, 76, 315, tracking=-0.044))
+            if i == 0:
+                parts.append(label(261, y - 37, "Sentence accuracy", 32, 420))
+            parts.append(label(261, y + (6 if i == 0 else -9), name, 33, 410))
         else:
-            text(cx, 376, caption, 33)
-    height = 526 if compact else 420
-    return page(PANEL, f'<svg viewBox="0 0 1200 {height}">{"".join(parts)}</svg>')
+            x = (56, 469, 877)[i]
+            parts.append(label(x, 112, number, 94, 305, tracking=-0.045))
+            parts.append(label(x + 3, 164, name, 28, 405, color="#f6fbff"))
+            if i == 0:
+                parts.append(label(x + 96, 109, "sentence accuracy", 25, 400, color="#dfecff"))
+    return backdrop(744, 366, parts, 0.49) if compact else backdrop(1200, 211, parts, 0.4)
 
 
-def devices(compact: bool = False) -> str:
-    """Measured medians from results/learner_benchmark.md and docs/CPP_PHONE_MEASUREMENT.md."""
-    laptop, _ = sample_bars(61)
-    phone, _ = sample_bars(31)
-    view = "654 552" if compact else "1200 276"
-    shift = "translate(-497 276)" if compact else ""
-    divider = "M32 276H622" if compact else "M608 44V232"
+def win_chart(compact, azure=False):
+    from make_charts import system_tally, tally
 
-    def metric(x, name, ms, speed):
-        return f"""
-        <g transform="translate({x} 0)" fill="white" letter-spacing="-.03em">
-          <text y="76" font-size="31" font-weight="440">{name}</text>
-          <text y="169" font-size="88" font-weight="370" letter-spacing="-.05em">{ms}<tspan
-            font-size="46" letter-spacing="-.04em"> ms</tspan></text>
-          <text y="219" fill="#b3d7ff" font-size="31">{speed}× real time</text>
-        </g>"""
+    rows = tally() if azure else system_tally()
+    peak = max(r[1] for r in rows)
+    wins, close, losses = (sum(r[i] for r in rows) for i in (2, 3, 4))
+    w = 748 if compact else 1200
+    top = (238 if compact else 216) if azure else (172 if compact else 156)
+    step = 108 if compact else 63
+    h = top + len(rows) * step + (6 if compact else 21)
+    parts = []
+    summary = [(wins, "Wins", MINT), (close, "No clear difference", SKY), (losses, "Losses", "white")]
+    if azure:
+        for x, (n, title, color) in zip((42, 256, 603) if compact else (59, 423, 929), summary):
+            parts.append(label(x, 95, n, 79 if compact else 83, 350, color, tracking=-0.05))
+            parts.append(label(x + 1, 144, title, 33 if compact else 29, 430, color))
+        parts.append(
+            f'<path d="M{42 if compact else 60} 176H{w - (42 if compact else 60)}" stroke="white" stroke-opacity=".28" stroke-width="1.5"/>'
+        )
+    else:
+        y = 80 if compact else 77
+        for x, color, caption in [
+            (42 if compact else 61, MINT, "Win"),
+            (198 if compact else 281, SKY, "No clear difference"),
+        ]:
+            parts.append(f'<rect x="{x}" y="{y - 24}" width="13" height="25" fill="{color}"/>')
+            parts.append(label(x + 27, y, caption, 32 if compact else 29, 440, color))
+        parts.append(label(w - (42 if compact else 60), y, "Wins / tests", 30 if compact else 28, 430, anchor="end"))
+        parts.append(
+            f'<path d="M{42 if compact else 60} 111H{w - (42 if compact else 60)}" stroke="white" stroke-opacity=".28" stroke-width="1.5"/>'
+        )
+    for i, (name, total, win, _, loss) in enumerate(rows):
+        if loss:
+            raise ValueError("Update the legend and README to include significant losses")
+        yy = top + step * i
+        x0 = 42 if compact else 413
+        pitch = ((w - 84) if compact else 586) / peak
+        parts.append(label(42 if compact else 60, yy + (4 if compact else 10), name, 35 if compact else 27, 420))
+        parts.append(
+            label(
+                w - (42 if compact else 60),
+                yy + (4 if compact else 10),
+                f"{win} / {total}",
+                32 if compact else 26,
+                420,
+                anchor="end",
+                mono=True,
+            )
+        )
+        for j in range(total):
+            col = MINT if j < win else SKY
+            x = x0 + j * pitch
+            y = yy + (22 if compact else -12)
+            parts.append(
+                f'<rect x="{x:.2f}" y="{y}" width="{pitch - 2.6:.2f}" height="{29 if compact else 25}" fill="{col}"/>'
+            )
+    return backdrop(w, h, parts, 0.71)
 
-    return page(
-        PANEL,
-        f"""
-  <svg viewBox="0 0 {view}" fill="none">
-  <defs>
-   <linearGradient id="bezel" x2="1" y2="1">
-    <stop stop-color="#d7e3ff"/><stop offset=".19" stop-color="#716f78"/><stop offset=".38" stop-color="#dce5f5"/><stop offset=".51" stop-color="#767985"/><stop offset=".75" stop-color="#393a41"/><stop offset=".96" stop-color="#a3acbc"/>
-   </linearGradient>
-   <linearGradient id="deck" x2="0" y2="1"><stop stop-color="#e3ecff"/><stop offset=".18" stop-color="#a5aebf"/><stop offset=".75" stop-color="#52637f"/><stop offset="1" stop-color="#0f1a2e"/></linearGradient>
-   <linearGradient id="glass" x2=".85" y2="1"><stop stop-color="#173e90"/><stop offset=".55" stop-color="#030a17"/><stop offset="1" stop-color="#127273"/></linearGradient>
-  </defs>
-  <g transform="translate(34,58)">
-  <rect x="16" y="0" width="246" height="158" rx="12" fill="#010305" stroke="url(#bezel)" stroke-width="3"/>
-  <rect x="22" y="6" width="234" height="147" rx="7" fill="url(#glass)"/>
-  <path d="M120 5h38v4q0 5-5 5h-28q-5 0-5-5z" fill="#02050a"/>
-  <path d="M-5 155h288v3q0 11-22 11H17q-22 0-22-11z" fill="url(#deck)"/>
-  <path d="M108 155h62q0 5-8 5h-46q-8 0-8-5" fill="#536072"/>
-  <g transform="translate(36 79) scale(3.38 .48)">{laptop}</g>
-  </g>
-  {metric(343, "Apple M3 Pro", 51, 65)}
-  <g transform="{shift}">
-  <g transform="translate({587 if compact else 677},36)">
-   <rect x="0" y="0" width="104" height="206" rx="24" stroke="url(#bezel)" stroke-width="3" fill="#020409"/>
-   <rect x="4" y="4" width="96" height="198" rx="20" fill="url(#glass)"/>
-   <rect x="35" y="9" width="34" height="8" rx="4" fill="#000"/>
-   <path d="M36 196h32" stroke="#ccdbf8" stroke-width="2" stroke-linecap="round"/>
-   <g transform="translate(10 102) scale(2.71 .42)">{phone}</g>
-  </g>
-  {metric(840, "iPhone 17 Pro Max", 84, 39)}
-  </g>
-  <path d="{divider}" stroke="white" stroke-opacity=".2"/>
-  </svg>""",
+
+# Use one recording with both transcripts. The spectrogram is a visualization of
+# the source audio. The word timings and word scores come from the public API.
+@lru_cache(maxsize=1)
+def score_example():
+    from pronunciada import Scorer
+    from pronunciada.audio import load_audio
+
+    clip = ROOT / "site/samples/en-clean.mp3"
+    text = "It was good for me"
+    scorer = Scorer("en")
+    words = scorer.timings(str(clip), text).words
+    matches = [scorer.score(str(clip), s).words for s in (text, text.replace("good", "wood"))]
+    rate = 16000
+    first, last = round(words[0].start * rate), round(words[-1].end * rate)
+    # A high-resolution, log-frequency STFT of the unmodified recording.
+    signal = load_audio(str(clip)).astype(np.float64)
+    frame = 448
+    hop = 12
+    pad = frame // 2
+    offset = first - pad
+    wav = signal[offset : last + pad]
+    emphasized = wav[1:] - 0.965 * wav[:-1]
+    windows = np.lib.stride_tricks.sliding_window_view(emphasized, frame)[::hop]
+    stft = np.abs(np.fft.rfft(windows * np.hanning(frame), n=1024))
+    freqs = np.fft.rfftfreq(1024, 1 / rate)
+    target = 700 * (np.exp(np.linspace(np.log(1 + 7600 / 700), 0, 380)) - 1)
+    spectrogram = np.stack([np.interp(target, freqs, row) for row in stft], axis=1)
+    band = np.clip((20 * np.log10(spectrogram / spectrogram.max() + 1e-9) + 61) / 58, 0, 1)
+    points = [0, 0.26, 0.44, 0.57, 0.71, 0.85, 1]
+    ramp = [[4, 8, 23], [4, 18, 53], [13, 41, 116], [21, 83, 216], [26, 172, 224], [103, 247, 214], [243, 255, 251]]
+    rgb = np.stack([np.interp(band, points, a) for a in zip(*ramp)], axis=-1).astype(np.uint8)
+    bounds = [(w.start * rate - first) / (last - first) for w in words] + [1.0]
+    bounds[0] = 0.0
+    return rgb, bounds, matches
+
+
+def spectrogram_page(width, height, parts, rgb, top, bottom):
+    # Draw the measured spectrum below the timing marks.
+    from base64 import b64encode
+
+    template = f'''<canvas id="spec" width="{rgb.shape[1]}" height="{rgb.shape[0]}"
+       style="position:absolute;left:0;top:{top}px;width:{width}px;height:{bottom - top}px"></canvas>
+    <script>
+      const ctx=document.getElementById("spec").getContext("2d");
+      const data=ctx.createImageData({rgb.shape[1]},{rgb.shape[0]});
+      const pixels=Uint8Array.from(atob("{b64encode(rgb.tobytes()).decode()}"),a=>a.charCodeAt(0));
+      for(let i=0,j=0;i<pixels.length;i+=3,j+=4) {{
+        data.data[j]=pixels[i]; data.data[j+1]=pixels[i+1]; data.data[j+2]=pixels[i+2]; data.data[j+3]=255;
+      }}
+      ctx.putImageData(data,0,0);
+    </script>'''
+    template += f'<svg viewBox="0 0 {width} {height}" style="inset:0">{"".join(parts)}</svg>'
+    return page("#050a19", template), width, height
+
+
+def percent(value):
+    if value < 0.005:
+        return "<1%"
+    if value > 0.995:
+        return ">99%"
+    return f"{value:.0%}"
+
+
+def word_scores(compact):
+    rgb, bounds, matches = score_example()
+    w, h = (800, 570) if compact else (1200, 514)
+    top, bottom = (151, 419) if compact else (128, 386)
+    parts = []
+    start, end = (w * bounds[j] for j in (2, 3))
+    for i in range(1, len(bounds) - 1):
+        x = w * bounds[i]
+        stroke = "#f3ffff" if i in (2, 3) else "#b5c6ff"
+        alpha = 0.93 if i in (2, 3) else 0.48
+        parts.append(
+            f'<path d="M{x} {top - 7}V{bottom + 7}" stroke="{stroke}" stroke-opacity="{alpha}" stroke-width="1.5"/>'
+        )
+    for ri, row in enumerate(matches):
+        accent = ("#80f4d8", "#ffbb8c")[ri]
+        marker = top if not ri else bottom
+        parts.append(f'<path d="M{start} {marker}H{end}" stroke="{accent}" stroke-width="4"/>')
+        by = (62 if compact else 53) if not ri else bottom + (67 if compact else 55)
+        for i, word in enumerate(row):
+            cx = (bounds[i] + bounds[i + 1]) * w / 2
+            highlight = i == 2
+            col = accent if highlight else "white"
+            parts.append(label(cx, by, word.text, 49 if compact else 42, 500 if highlight else 350, col, "middle"))
+            parts.append(
+                label(
+                    cx,
+                    by + (56 if compact else 48),
+                    percent(word.prob),
+                    38 if compact else 31,
+                    480 if highlight else 390,
+                    accent if highlight else "#bdccec",
+                    "middle",
+                    -0.03,
+                    mono=True,
+                )
+            )
+    return spectrogram_page(w, h, parts, rgb, top, bottom)
+
+
+def language_list():
+    # Desktop uses the original docs/assets/languages.jpg, generated by make_site.
+    # On a phone display the same names in four native-script lines.
+    lines = (
+        ("English", "中文", "日本語"),
+        ("Español", "Français", "한국어"),
+        ("Deutsch", "Italiano"),
+        ("Português", "Русский"),
     )
+    parts = []
+    for i, line in enumerate(lines):
+        text = "　".join(line)
+        parts.append(label(364, 94 + 81 * i, text, 47, 365, anchor="middle", tracking=-0.024))
+    return backdrop(728, 398, parts, 0.45)
+
+
+def draw(name, compact):
+    page_html, width, height = {
+        "figures": proof_points,
+        "comparison": word_scores,
+        "results": win_chart,
+        "azure": lambda m: win_chart(m, azure=True),
+    }[name](compact)
+    suffix = "-compact" if compact else ""
+    render(page_html, ASSETS / f"readme-{name}{suffix}.jpg", width, height)
 
 
 if __name__ == "__main__":
     render(cover(), ASSETS / "readme-cover.jpg", WIDTH, 390)
     render(cover(compact=True), ASSETS / "readme-compact.jpg", 760, 358)
-    render(example(), ASSETS / "readme-example.jpg", WIDTH, 420)
-    render(example(compact=True), ASSETS / "readme-example-compact.jpg", WIDTH, 526, scale=1)
-    render(devices(), ASSETS / "readme-devices.jpg", WIDTH, 276)
-    render(devices(compact=True), ASSETS / "readme-devices-compact.jpg", 654, 552)
+    languages, w, h = language_list()
+    render(languages, ASSETS / "readme-languages-compact.jpg", w, h)
+    for name in ("figures", "results", "azure", "comparison"):
+        draw(name, False)
+        draw(name, True)

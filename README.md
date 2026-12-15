@@ -17,69 +17,52 @@
 
 <p align="center">
   <strong><a href="https://pronunciada.dev/demo/">Demo</a></strong> ·
-  <a href="https://pronunciada.dev/samples/">Samples</a> ·
-  <a href="https://pronunciada.dev/benchmarks/">Benchmarks</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#accuracy">Results</a> ·
   <a href="https://pronunciada.dev/docs/">Docs</a>
 </p>
 
-Give **Pronunciada** a recording and its transcript. It scores each sound, word and sentence offline on a CPU. In [163 comparisons with five other systems](https://pronunciada.dev/benchmarks/) on learner speech, it had **119 significant wins and no significant losses**.
+**Pronunciada** scores each sound, word and sentence offline from a recording and its transcript.
 
 https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
 
-## Quick start
-
-Try the [recording from the video](https://pronunciada.dev/samples/en-learner-1.mp3). The [speechocean762 raters](site/samples/ATTRIBUTION.md) marked a missing **l** in *float*.
-
-```sh
-pip install pronunciada
-curl -fLO https://pronunciada.dev/samples/en-learner-1.mp3
-pronunciada check en-learner-1.mp3 "It was a beautiful day for a float" --lang en
-```
-
-Pronunciada downloads the [model](https://huggingface.co/kimitonatsu/pronunciada) on first use. In Python, reuse one `Scorer` across recordings.
-
-```python
-from pronunciada import Scorer
-
-scorer = Scorer("en")
-text = "It was a beautiful day for a float"
-result = scorer.score("en-learner-1.mp3", text)
-
-word = result.words[-1]
-print(word.text, round(word.prob, 2))  # float 0.09
-for sound in word.phones:
-    print(sound.ipa, round(sound.prob, 2))
-```
-
-[`prob`](docs/SCORES.md) estimates how likely a human rater is to accept the pronunciation. The weakest sound in *float* is **/l/** at **0.26**.
-
-## How it works
-
-**Separating recognition from scoring lets us use one small speech model for ten languages.** [ZIPA](https://github.com/lingjzhu/zipa) listens without seeing the transcript. We keep its weights fixed and train a small adapter per language to correct recognition errors. Dictionaries and hand-written rules tell us which pronunciations fit the sentence.
-
 <picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-example-compact.jpg">
-  <img src="docs/assets/readme-example.jpg" alt="The learner's waveform for “It was a beautiful day for a float”. English allows a quick tap for the t in beautiful. The l in float is required, and the annotators marked it as missing." width="100%">
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-figures-compact.jpg">
+  <img src="docs/assets/readme-figures.jpg" width="100%" alt="In our comparisons, Pronunciada ranked first for sentence accuracy on speechocean762 and OMPAL. It had 119 significant wins and no significant losses across 163 comparisons. It ran at 39 times real time on iPhone 17 Pro Max.">
 </picture>
-
-For each sound, Pronunciada weighs a match, a substitution and an omission. Human ratings and controlled errors help calibrate the scores. To isolate a mistake, we [change one word in a native speaker’s transcript](results/azure_swap.md#what-was-tested) and score the same audio twice.
-
-### Breakthroughs
-
-**Explicit rules beat learned variants.** Of 28 variants learned from native English speech, 25 allowed a sound to disappear. Our hand-written rules [caught errors more reliably](results/phase2_evidence.md#3-learned-variants) in English, Mandarin and Spanish.
-
-**Single words need a different scorer.** When we cut English words out of sentences, the scorer accepted 49% of the sounds experts rated poor. Training on isolated words [brought that down to 37%](results/shortword_sounds.md) while the rejection rate for good sounds stayed near 4%.
-
-**The smaller model preserved more accuracy.** Our 71 MB build used 8-bit arithmetic and scored significantly worse than the 260 MB original on six of 68 tests. We restored 32-bit arithmetic and stored each layer’s matrix weights in 4 or 8 bits. The [52 MB model showed a significant drop on just one test](results/small_model_2026-11-29.md).
 
 ## Accuracy
 
-The [six-language benchmark](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk) measures how often a system ranks two recordings in the expected order. ZIPA alone scored **0.621**. With Pronunciada’s adapters, rules and scoring models, it reached **0.831**.
+We compared sentence scores with human ratings for seven systems in English and four in Mandarin. Each mark below represents one of [163 paired tests on learner speech](https://pronunciada.dev/benchmarks/).
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-results-compact.jpg">
+  <img src="docs/assets/readme-results.jpg" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 19 of 27, TonePerfect 14 of 19, Chivox 17 of 18, Lingolix 10 of 12. Of 163 tests, 119 were wins, 44 showed no significant difference and none were losses.">
+</picture>
 
 <details>
-<summary>Scores by system and test method</summary>
+<summary>Rankings on four benchmarks</summary>
 
-We tested five other systems and included both versions of OpenPronounce. Each row averages over languages and includes only tests both systems ran. Chance is 0.5 and perfect agreement is 1.
+| Dataset | Rank | Top two scores |
+| --- | ---: | ---: |
+| speechocean762 | 1/7 | **0.795** vs 0.766 |
+| OMPAL | 1/4 | **0.634** vs 0.424 |
+| L2-ARCTIC | 1/4 | **0.773** vs 0.753 |
+| EpaDB | 1/4 | **0.755** vs 0.741 |
+
+- **Sentence accuracy** measures agreement with human ratings (Pearson correlation). We tested 2,500 English recordings on speechocean762 and 663 Mandarin recordings on OMPAL. TonePerfect returned 2,496 English scores, so we compared it on those recordings.
+- **Sound errors** use ROC AUC on L2-ARCTIC and EpaDB. This measures how well each system separates correct sounds from mistakes.
+
+Rankings cover the configurations in [our benchmark](https://pronunciada.dev/benchmarks/). OpenPronounce and its distilled model count separately.
+
+</details>
+
+<details>
+<summary>Overall scores and test method</summary>
+
+Each comparison uses a paired test at `p < 0.05` without adjustment for multiple tests.
+
+The [overall score](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk) measures how often two recordings are ranked in the expected order. ZIPA alone scored **0.621** across six languages. Pronunciada scored **0.831**. Each row below uses only the tests both systems ran.
 
 | System | Languages | Pronunciada | Other system |
 | --- | ---: | ---: | ---: |
@@ -90,33 +73,122 @@ We tested five other systems and included both versions of OpenPronounce. Each r
 | Chivox | 2 | **0.808** | 0.676 |
 | Lingolix | 2 | **0.802** | 0.682 |
 
-English and Mandarin use expert ratings. Spanish, German, French and Italian compare native speakers and learners reading the same material.
+[Results and confidence intervals](https://pronunciada.dev/benchmarks/) · [Reproduce the benchmark](docs/benchmarks_data.md)
 
-Each of the 163 comparisons covers one measure on one test against one system. Of these, 119 significantly favored Pronunciada and 44 showed no significant difference. Significance is per comparison, without adjustment for multiple tests.
+</details>
 
-[Confidence intervals](https://pronunciada.dev/benchmarks/) · [Ten-language Azure comparison](results/SCOREBOARD.md) · [Reproduction guide](docs/benchmarks_data.md)
+<details>
+<summary>Ten languages against Azure</summary>
+
+In a [controlled test](results/azure_swap.md#what-was-tested), we changed one sound in one word of the transcript. Pronunciada scored higher than Azure on detection AUC in **all ten languages**. The difference was significant in nine. The chart includes [all 84 comparisons with Azure](results/SCOREBOARD.md).
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-azure-compact.jpg">
+  <img src="docs/assets/readme-azure.jpg" width="100%" alt="Against Azure, Pronunciada won 52 of 84 comparisons, 32 showed no significant difference and none were losses. English 13 of 19, Mandarin 7 of 16, German 5 of 7, Korean 3 of 6. Japanese, Spanish, French, Italian, Portuguese and Russian each had 4 wins out of 6.">
+</picture>
 
 </details>
 
 ### Size and speed
 
-We timed 200 English sentences averaging 3.4 seconds each. These are median times with the model loaded, using six CPU threads on the [laptop](results/learner_benchmark.md#added-on-5-december-2026-timing-at-six-threads-after-a-faster-pitch-tracker) and four on the [phone](docs/CPP_PHONE_MEASUREMENT.md).
-
-<picture>
-  <source media="(max-width: 640px)" srcset="docs/assets/readme-devices-compact.jpg">
-  <img src="docs/assets/readme-devices.jpg" alt="Apple M3 Pro, 51 ms per sentence or 65 times real time. iPhone 17 Pro Max, 84 ms or 39 times real time." width="100%">
-</picture>
-
-With language data and scoring models, the laptop loaded 93 MB of files and used 0.36 GB of memory.
-
-## Usage
-
-### Languages
-
-English, Spanish, French, German, Italian, Brazilian Portuguese, Russian and Korean come with the base package. Add Mandarin and Japanese with `pip install "pronunciada[all]"`.
+Median time per sentence was **51 ms** on an [Apple M3 Pro](results/learner_benchmark.md#added-on-5-december-2026-timing-at-six-threads-after-a-faster-pitch-tracker) and **84 ms** on an [iPhone 17 Pro Max](docs/CPP_PHONE_MEASUREMENT.md#an-iphone-measured-5-december-2026). On the same laptop CPU, Pronunciada ran **14× as fast** as OpenPronounce and loaded **96% less data**.
 
 <details>
-<summary>Language codes, install options and pronunciation features</summary>
+<summary>CPU timing, memory and disk use</summary>
+
+| System | Files loaded | Peak memory | Median time |
+| --- | ---: | ---: | ---: |
+| **Pronunciada** | **93 MB** | **0.36 GB** | **51 ms** |
+| OpenPronounce distilled | 396 MB | 1.43 GB | 129 ms |
+| OpenPronounce | 2,603 MB | 3.77 GB | 725 ms |
+
+We timed 200 English recordings averaging 3.4 seconds with the model already loaded. The laptop used six CPU threads and the phone used four. Files include the [speech model](results/small_model_2026-11-29.md), dictionaries and scoring models.
+
+</details>
+
+## Quick start
+
+Try the [recording from the film](https://pronunciada.dev/samples/en-learner-1.mp3). The [raters](site/samples/ATTRIBUTION.md) marked a missing **l** in *float*.
+
+```sh
+pip install pronunciada
+curl -fLO https://pronunciada.dev/samples/en-learner-1.mp3
+pronunciada check en-learner-1.mp3 "It was a beautiful day for a float" --lang en
+```
+
+The [model](https://huggingface.co/kimitonatsu/pronunciada) downloads on first use. Save [score.py](docs/examples/score.py) beside the MP3 and run `python score.py`.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 640px)" srcset="docs/assets/readme-walkthrough-compact.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-walkthrough.jpg">
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-walkthrough-compact.gif">
+  <img src="docs/assets/readme-walkthrough.gif" width="100%" alt="Running score.py on the learner recording. The word float scores 9%. Its sound scores are /f/ 84%, /l/ 26%, /oʊ/ 35% and /t/ 57%.">
+</picture>
+
+<details>
+<summary>Score words and sounds in Python</summary>
+
+```python
+from pronunciada import Scorer
+
+scorer = Scorer("en")
+text = "It was a beautiful day for a float"
+result = scorer.score("en-learner-1.mp3", text)
+
+word = min(result.words, key=lambda w: w.prob)
+print(word.text, round(word.prob, 2))  # float 0.09
+for phone in word.phones:
+    print(phone.ipa, round(phone.prob, 2))
+```
+
+Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates the chance that a rater would accept the pronunciation. The lowest sound score in *float* is **/l/** at **0.26**.
+
+</details>
+
+## How it works
+
+**We adapt one small speech model to ten languages.** [ZIPA](https://github.com/lingjzhu/zipa) recognizes sounds without seeing the prompt. We freeze its weights and train a small adapter per language. Rules and dictionaries define valid pronunciations.
+
+In [*It was good for me*](https://pronunciada.dev/samples/en-clean.mp3), [English rules](pronunciada/text/en.py) allow a full or reduced vowel in *was*. Now change one letter in the prompt.
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-comparison-compact.jpg">
+  <img src="docs/assets/readme-comparison.jpg" width="100%" alt="One recording of 'It was good for me' scored against two transcripts. With good as the target, the word scores 99%. Change only the target to wood and it scores below 1%. Every other word scores at least 97% in both readings.">
+</picture>
+
+The audio stays the same. The /g/ in *good* can't stand in for /w/, so the word score drops from **99% to under 1%**. Pronunciada aligns the allowed pronunciations to the audio, checks for missing or substituted sounds and estimates [what a human rater would accept](docs/DESIGN.md).
+
+<details>
+<summary>Run the same comparison</summary>
+
+```sh
+curl -fLO https://pronunciada.dev/samples/en-clean.mp3
+```
+
+```python
+from pronunciada import Scorer
+
+scorer = Scorer("en")
+for target in ("good", "wood"):
+    result = scorer.score("en-clean.mp3", f"It was {target} for me")
+    print(target, f"{result.words[2].prob:.2%}")
+```
+
+The spectrogram shows the [speechocean762 recording](site/samples/ATTRIBUTION.md) with word boundaries from `scorer.timings()` on the original transcript.
+
+</details>
+
+## Languages
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/assets/readme-languages-compact.jpg">
+  <img src="docs/assets/languages.jpg" width="100%" alt="English, Mandarin, Japanese, Spanish, French, German, Italian, Brazilian Portuguese, Russian and Korean.">
+</picture>
+
+Add Mandarin and Japanese with `pip install "pronunciada[all]"`.
+
+<details>
+<summary>Language codes and extra features</summary>
 
 | Language | Code | Install | Extra checks |
 | --- | --- | --- | --- |
@@ -135,7 +207,7 @@ Mandarin accepts Simplified and Traditional Chinese. Japanese adds about 300 MB 
 
 </details>
 
-### Forced alignment in 40+ languages
+## Forced alignment in 40+ languages
 
 Align a recording to its transcript to get word and sound timestamps in seconds. Use ordinary text for the ten languages above. For other languages, supply an [IPA transcription](docs/LANGUAGES.md#ipa) with `lang="ipa"`.
 
@@ -151,13 +223,11 @@ print([(s.ipa, s.start, s.end) for s in word.sounds])
 
 For playback, use `word.clip_start` and `word.clip_end`. [Timing guide](docs/TIMINGS.md) · [Multilingual evaluation](results/align_boundaries.md#more-training-languages-and-a-split-of-the-other-language-test)
 
-### For language apps
+## For language apps
 
 - [Live scoring](docs/LIVE.md) (experimental) marks correct words with a delay of about 0.4 seconds. The final result flags mistakes.
 - [`result.contrast()`](docs/CONTRAST.md) distinguishes between two sounds, like the vowels in *ship* and *sheep*.
 - [Build a practice loop](docs/PRACTICE_LOOP.md) to replay a word alongside a reference recording and score the next attempt.
-
-### Integrations
 
 [Browser and Node.js](cpp/npm/) · [C and C++](cpp/) · [CLI](docs/CLI.md) · [HTTP and Docker](docs/SERVER.md) · [Pipecat voice agents](https://github.com/moglearn/pipecat-pronunciada)
 

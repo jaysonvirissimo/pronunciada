@@ -1,0 +1,127 @@
+<!doctype html><meta charset="utf-8">
+<!-- A frame-addressable rendition of the Pipecat walkthrough's editor and terminal. -->
+<style>
+/* FONTS */
+* {box-sizing:border-box}
+body {background:#7e99ae url("ALPINE") center/cover; margin:0; height:100vh; overflow:hidden;
+  color:#131416; --cobalt:#154bff; --muted:#6c7076; --red:#cc3424; --sheet:#fbfaf7;
+  font:450 32px/1.46 "Geist Mono", monospace; font-variant-ligatures:none}
+main {position:absolute; inset:8.5% 7.7%; border-radius:18px; background:var(--sheet);
+  box-shadow:0 12px 36px #0c0b1244, 0 2px 6px #0c0b1228, 0 0 0 1px #16161955; overflow:hidden}
+header {height:52px; border-bottom:1px solid #d3d2cf; background:#ecebe8; color:#585856;
+  display:flex; align-items:center; justify-content:center; font:500 23px Geist; letter-spacing:-.025em}
+nav {position:absolute; display:flex; gap:10px; left:22px}
+i {width:14px; height:14px; border-radius:50%; box-shadow:0 0 0 1px #2222 inset}
+aside {position:absolute; right:23px; font-size:21px; padding:5px 11px; border-radius:6px}
+aside b {font:490 20px "Geist Mono"}
+#editor {position:absolute; inset:88px 0 0; font-size:30px; line-height:57px; white-space:pre}
+.line {display:flex; padding-left:36px}
+.ln {display:inline-block; color:#868989; font-size:25px; width:51px}
+.active {background:#1345aa08}
+.blue, .active .ln, .fn {color:var(--cobalt)}
+.str {color:#007764}
+.kw {color:#6c44ba}
+.cursor {display:inline-block; width:3px; height:1.08em; transform:translateY(.13em); background:var(--cobalt)}
+#terminal {padding:45px 49px; white-space:pre; line-height:1.52}
+.output {display:grid; grid-template-columns:11ch 1fr; align-items:center; margin-top:28px;row-gap:9px}
+dt {color:var(--muted)}
+dd {margin:0}
+#audio {display:flex; align-items:center; height:1.9em}
+#wave {display:flex; gap:6px; width:345px; align-items:center; height:1.6em; margin-right:23px}
+#wave span {width:7px; border-radius:6px; background:var(--cobalt)}
+#file {font-size:.78em; color:var(--muted)}
+#reading {margin-bottom:19px}
+#word {margin-bottom:20px}
+#word span {margin-left:3ch}
+.sounds {display:grid; grid-template-columns:repeat(4, 9ch); grid-template-rows:1.6em}
+.sounds span {position:relative}
+.low {color:var(--red)}
+#mark {display:block; position:absolute; left:0; bottom:1px; height:3px; width:3ch; transform-origin:left; background:var(--red)}
+#mark::after {content:"lowest"; position:absolute; left:-.6ch; top:7px; font-size:.72em; letter-spacing:-.03em; color:var(--red)}
+#mouse {position:fixed; width:26px; height:37px; transform-origin:top left; filter:drop-shadow(0 1px 1.6px #0005)}
+@media(max-width:800px) {
+  main {inset:6% 5%;border-radius:16px}
+  header {height:52px; font-size:24px}
+  body {font-size:34px}
+  #terminal {padding:28px 36px}
+  .output {display:block; margin-top:18px}
+  dt {font-size:29px; letter-spacing:-.03em; line-height:1.38}
+  #audio {height:52px}
+  #file {font-size:23px}
+  #wave {width:268px; gap:4px; margin-right:18px}
+  #reading {white-space:normal; max-width:22ch; line-height:1.34; margin:6px 0 19px}
+  #word {margin:0 0 27px}
+  #word span {margin-left:2ch}
+  #levels {display:grid; grid-template-columns:7ch 1fr; align-items:center; row-gap:8px}
+  #levels .sounds {grid-template-columns:repeat(4, 5.2ch);grid-template-rows:1.55em}
+  #mark::after {left:-.35ch;font-size:.69em}
+}
+</style>
+<main>
+  <header><nav><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></nav><span id="title"></span><aside id="button"><b>&gt;_</b> Terminal</aside></header>
+  <div id="editor"></div>
+  <div id="terminal"><div id="prompt"></div><div class="output" id="output"></div></div>
+</main>
+<svg viewBox="0 0 20 28" id="mouse"><path d="M2 2V22L7 17.3L10.43 25.38L14.12 23.76L10.72 15.94L17.72 15.65Z" fill="#0c0d0c" stroke="white" stroke-linejoin="round" stroke-width="1.8"/></svg>
+<script>
+const $ = id => document.getElementById(id);
+function paint(id,visible) {$(id).style.visibility = visible ? "visible" : "hidden"}
+const smooth = (t, start, end) => {
+  const v = Math.max(0,Math.min(1,(t-start)/(end-start)));
+  return v*v*(3-2*v);
+};
+const move = (a,b,f) => a+(b-a)*f;
+const cursor = '<span class="cursor"></span>';
+const small = innerWidth <= 800;
+function init({lines,output,bars,words}) {
+  const [audio,sentence,word,sounds,scores] = output;
+  const lowest = scores.slice(1).map(parseFloat).indexOf(Math.min(...scores.slice(1).map(parseFloat)));
+  const column = row => row.slice(1).map((v,i)=>'<span id="'+row[0]+i+'">'+v+'</span>').join('');
+  $("editor").innerHTML = lines.map((s,i)=>'<div id="row'+i+'" class="line"><span class="ln">'+(i+1)+'</span><span id="code'+i+'">'+s+'</span></div>').join('');
+  $("output").innerHTML =
+    '<dt id="clip">Audio</dt><dd id="audio"><div id="wave">'+bars.map(h=>'<span style="height:'+h+'px"></span>').join('')+'</div><span id="file">'+audio[1]+'</span></dd>'+
+    '<dt id="sentence">Sentence</dt><dd id="reading">'+sentence.slice(1).map(w=>'<span>'+w+'</span>').join(' ')+'</dd>'+
+    '<dt id="focus">Word</dt><dd id="word">'+word[1]+'<span class="low">'+word[2]+'</span></dd>'+
+    '<div id="levels"><dt>Sound</dt><dd class="sounds">'+column(sounds)+'</dd><dt>Score</dt><dd class="sounds">'+column(scores)+'</dd></div>';
+  $("levels").style.display = small ? "grid" : "contents";
+  $("Score"+lowest).innerHTML += '<b id="mark"></b>';
+  const editorEnd = small ? 0 : 3.35;
+  const line = lines[6];
+  const expr = "scorer.score(audio, text)";
+  const cmd = "python score.py";
+  const ticks = [0,.11,.17,.23,.28,.35,.49,.57,.64,.73,.78,.86,.96,1.02,1.11];
+  window.seek = t => {
+    const shell = t>=editorEnd;
+    const elapsed = t-editorEnd;
+    $("title").textContent=shell?"score.py — Terminal":"score.py";
+    $("editor").style.display=shell?"none":"block";
+    $("terminal").style.display=shell?"block":"none";
+    paint("button",!shell);
+    if (!shell) {
+      const written = Math.min(expr.length, Math.floor(smooth(t,.24,1.89)*(expr.length+1)));
+      $("row6").className="line active";
+      $("code6").innerHTML = written===expr.length?line+cursor:"result = "+expr.slice(0,written)+cursor;
+      $("code7").style.opacity=written===expr.length ? 1 : .64;
+      const v=smooth(t,2.02,2.90);
+      const tap=smooth(t,3.02,3.12)-smooth(t,3.13,3.25);
+      $("mouse").style.transform='translate('+move(984,1082,v)+'px,'+move(416,87,v)+'px) scale('+(1-.14*tap)+')';
+      $("mouse").style.top="0";$("mouse").style.left="0";$("mouse").style.opacity=smooth(t,1.85,2.06);
+      $("button").style.background = tap>.08?"#bcc7dd":v>.96?"#d9d9d4":"transparent";
+      return;
+    }
+    $("mouse").style.opacity=0;
+    const n=ticks.filter(v=>v<=elapsed-.12).length;
+    $("prompt").innerHTML='<span class="blue">$ </span>'+cmd.slice(0,n)+(elapsed<1.57?cursor:"");
+    const now=elapsed-1.87;
+    const duration=words[words.length-1].end-words[0].start;
+    for(const id of ["clip","audio","sentence","reading"]) paint(id,now>=0);
+    [...$("wave").children].forEach((s,i)=>s.style.opacity=now>i*duration/bars.length?1:.14);
+    [...$("reading").children].forEach((s,i)=>s.style.color=now>=words[i].start-words[0].start && now<words[i].end-words[0].start?"#154bff":"#131416");
+    const show=now-duration;
+    for(const id of ["word","focus"])paint(id,show>=.11);
+    paint("levels",show>=.63);
+    $("Sound"+lowest).className=$("Score"+lowest).className=show>=1.42?"low":"";
+    $("mark").style.transform="scaleX("+smooth(show,1.43,1.65)+")";
+  };
+}
+</script>

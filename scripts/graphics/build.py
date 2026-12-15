@@ -13,9 +13,9 @@ from common import ROOT
 HERE = Path(__file__).resolve().parent
 
 if __name__ == "__main__":
-    # The video and CLI recordings are made separately.
+    # The video, CLI recording and README walkthrough are built separately.
     for script in (
-        "make_logo.py", "make_readme.py", "make_banner.py", "make_charts.py",
+        "make_logo.py", "make_banner.py", "make_readme.py", "make_charts.py",
         "make_site.py", "make_benchmarks.py",
     ):
         runpy.run_path(str(HERE / script), run_name="__main__")

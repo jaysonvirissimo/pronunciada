@@ -187,11 +187,25 @@ A result also has:
 More builds on it:
 
 - `result.contrast(word, sound, against="i")` checks whether the speaker said the expected sound or the named one. A minimal-pair drill such as "ship" and "sheep" needs that check ([docs/CONTRAST.md](docs/CONTRAST.md)).
-- `scorer.timings(audio, text)` gives the start and end of every word and a range to play for it, so an app can play the learner's word next to the same word cut from a reference recording ([docs/TIMINGS.md](docs/TIMINGS.md)).
 - Experimental: `scorer.live(text)` takes audio while the speaker is still reading and marks each word that is said well, about 0.4 s after the word ([docs/LIVE.md](docs/LIVE.md)).
 - [docs/PRACTICE_LOOP.md](docs/PRACTICE_LOOP.md) shows how to build practice on top of the scores. It finds the weakest sound, plays the learner's word next to a model recording and scores the retry.
 
 The `strictness` setting, from 0 to 1, makes every score more lenient or more strict.
+
+### Forced alignment in 40+ languages
+
+Give Pronunciada a recording and its transcript to get start and end times in seconds for each word and sound. The 10 languages with calibrated pronunciation scoring accept ordinary text. For other languages, supply an [IPA transcription](docs/LANGUAGES.md#ipa) and set `lang="ipa"`.
+
+```python
+from pronunciada import timings
+
+result = timings("clip.wav", "It was a beautiful day for a float", lang="en")
+word = result.words[3]  # beautiful
+print(word.start, word.end)
+print([(s.ipa, s.start, s.end) for s in word.sounds])
+```
+
+To replay just “beautiful”, use `word.clip_start` and `word.clip_end`. See the [timings guide](docs/TIMINGS.md) for playback ranges and missing words, or the [multilingual evaluation](results/align_boundaries.md#more-training-languages-and-a-split-of-the-other-language-test) for sound boundary accuracy.
 
 <br>
 

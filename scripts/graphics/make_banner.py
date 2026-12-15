@@ -1,4 +1,4 @@
-"""Render the README banner and the link-preview image.
+"""Render the original banner and link-preview image. For the README, see make_readme.py.
 
     python scripts/graphics/make_banner.py
 
@@ -105,7 +105,7 @@ def page(body: str) -> str:
 
 
 def banner() -> str:
-    """README banner, 1200x400: shown at about 880 px wide on GitHub."""
+    """Original 1200x400 waveform banner."""
     return page(f"""
 <div class="mark" style="left:44px;top:38px">{wordmark('#ffffff')}</div>
 <div style="position:absolute;left:44px;bottom:42px;width:500px">

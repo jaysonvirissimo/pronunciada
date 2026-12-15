@@ -23,6 +23,15 @@ def rewrite(text: str, ref: str = "main") -> str:
     def is_relative(url: str) -> bool:
         return not re.match(r"^(https?:|mailto:|#)", url)
 
+    # GitHub signs its inline video at render time. The bare URL fails on PyPI.
+    text = text.replace(
+        "https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f",
+        "[Watch the Pronunciada film (66 seconds)](https://pronunciada.dev/assets/film.mp4)",
+    )
+
+    # PyPI keeps the fallback image and strips the responsive sources.
+    text = re.sub(r'^[ \t]*<source [^>]*srcset="[^"]+"[^>]*>\n', "", text, flags=re.MULTILINE)
+
     # HTML images and links
     text = re.sub(r'src="([^"]+)"', lambda m: f'src="{raw}{m.group(1)}"' if is_relative(m.group(1)) else m.group(0), text)
     text = re.sub(r'href="([^"]+)"', lambda m: f'href="{blob}{m.group(1)}"' if is_relative(m.group(1)) else m.group(0), text)

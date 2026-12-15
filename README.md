@@ -24,7 +24,7 @@
 
 Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 119 and significantly worse in none.
 
-https://github.com/user-attachments/assets/c93e038a-84de-4321-b504-59fe89d96299
+https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
 
 <br>
 

@@ -150,10 +150,7 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 **All ten languages share one [52 MB speech model](results/small_model_2026-11-29.md).** [ZIPA](https://github.com/lingjzhu/zipa) predicts sounds from the recording alone. A [66–722 KB adapter](pronunciada/data/adapters/) adjusts those predictions for each language without retraining ZIPA.
 
-<picture>
-  <source media="(max-width: 640px), (min-width: 768px) and (max-width: 905px)" srcset="docs/assets/readme-architecture-compact.svg">
-  <img src="docs/assets/readme-architecture.svg" width="100%" alt="ZIPA and a language adapter estimate sound probabilities from the audio. A dictionary and language rules turn the transcript into allowed pronunciations. CTC alignment matches the two. Calibration combines this evidence with tone, stress and length to score each sound, word and sentence.">
-</picture>
+![How it works. Audio goes to the ZIPA speech model, which is frozen, then through Pronunciada's adapter, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from ZIPA into the calibration.](docs/assets/pipeline-line-3.jpg)
 
 Dictionaries and [language rules](pronunciada/text/) tell the [aligner](pronunciada/align.py) which variations to allow. In the example above, *was* can have a full or reduced vowel, but *float* needs the /l/. [Calibration](docs/SCORES.md) combines sound evidence with cues like stress and tone to estimate what a human rater would accept.
 

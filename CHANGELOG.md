@@ -3,7 +3,7 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
-## Unreleased
+## 1.4.0 (2026-12-14)
 
 - Experimental: `Scorer.live(text)` marks words as correct while the speaker is still reading. On
   learners in six languages 78 to 94 % of the words are marked about 0.4 s after they end, and 0.2 to
@@ -18,6 +18,10 @@ Each release has full notes, with the measurements behind every change, on the
   catches 38 to 83 % of planted wrong words where the core scorers catch 75 to 87 %
   (`docs/LANGUAGES.md`, `results/ipa_tier.md`). `pronunciada.phones_from_ipa()` builds a target
   from IPA, also for a core language. `result.tier` is `"core"` or `"ipa"`. Python only.
+- Fixed (#18): a text with about 20 or more words that are not in the recording could use more than
+  16 GB of memory and take minutes. The aligner now falls back to a log-domain pass and runs the
+  exact pass in batches: 25 unspoken words take 1.3 s and 0.7 GB, 125 take 1.7 s and 1.0 GB.
+- New page on which number to show a learner: `docs/SCORES.md`.
 - Fixed: a region code the table did not list (`es-ES`, `en-AU`, `fr-CA`, `pt-PT`) raised in the
   Python API; it now falls back to its language. The server read `zh-HK` as Mandarin; it is now
   refused everywhere.

@@ -27,7 +27,7 @@ tags:
 ---
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/banner-52mb-3.jpg" alt="Pronunciada: state-of-the-art pronunciation assessment in a 52 MB model." width="100%">
+  <img src="https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/banner-cloud-1.jpg" alt="Pronunciada: on-device pronunciation assessment with cloud-level accuracy." width="100%">
 </p>
 
 # Pronunciada

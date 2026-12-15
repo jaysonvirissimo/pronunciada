@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner-52mb-3.jpg" alt="Pronunciada: state-of-the-art pronunciation assessment in a 52 MB model. The waveform of a learner saying 'It was a beautiful day for a float', cut at the word boundaries, with the probability given to each word." width="100%">
+  <img src="docs/assets/banner-cloud-1.jpg" alt="Pronunciada: on-device pronunciation assessment with cloud-level accuracy. The waveform of a learner saying 'It was a beautiful day for a float', cut at the word boundaries, with the probability given to each word." width="100%">
 </p>
 
 <h1 align="center">Pronunciada</h1>

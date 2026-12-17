@@ -25,7 +25,7 @@ From the command line: `pronunciada timings AUDIO "TEXT" --lang en` (add `--json
 |---|---|
 | `fits` | `False` when the text cannot be this recording (too long for the audio, or none of its sounds heard). No times are given then. |
 | `words[i].found` | `False` when the word was judged not said. It has no times. |
-| `words[i].start`, `.end` | The word, in seconds, on a 5 ms grid. |
+| `words[i].start`, `.end` | The word, in seconds. |
 | `words[i].clip_start`, `.clip_end` | The range to play: the word with 30 ms on each side, stopped at a pause. |
 | `words[i].clip_words` | First and last index of the words the range covers. A word shorter than 0.12 s is played with its neighbor. |
 | `words[i].sounds` | Each sound with its IPA symbol, start and end. |

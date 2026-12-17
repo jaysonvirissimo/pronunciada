@@ -18,7 +18,7 @@ nothing refitted), so scoring keeps its own spans and the times come from here.
    languages with an aligner as the teacher) reads 325 ms around each edge and places it on a 5 ms grid.
    It is the refiner of `results/align_boundaries.md` on kaldi-native-fbank features.
 3. A second network (1.6 MB, trained on open data only) reads the whole recording and places the same
-   edges in its own way. The reported edge is the average of the two. Added after 1.4.0.
+   edges in its own way. The reported edge is the average of the two. New in 1.4.1.
 4. With `check=True` (the default) the scorer's own checks run first: a word the omission model says
    was not said gets no time, and a recording whose text cannot fit, or in which none of the text's
    sounds is heard, is reported as `fits=False`.
@@ -83,7 +83,7 @@ rule step 2 already had) and the final code was scored again.
 Annotators corrected edges that started from the midpoint of two aligners. The sounds are given, so this
 tests the edges and not the text front-end. Word starts and ends within 25 ms, the tolerance its authors use:
 
-| | 1.4.0 | Now |
+| | 1.4.0 | 1.4.1 |
 |---|---|---|
 | **All** | 73.4 % | **76.9 %** |
 | English | 68.6 % | 71.5 % |

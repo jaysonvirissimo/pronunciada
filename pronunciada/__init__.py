@@ -5,7 +5,7 @@
     res = scorer.score("clip.wav", "The quick brown fox", strictness=0.5)
     pronunciada.score("clip.wav", "The quick brown fox", "en")
 """
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 from .types import (PhoneResult, Reference, SentenceResult, SoundTiming,  # noqa: E402,F401
                     SyllableResult, TimingResult, WordResult, WordTiming)

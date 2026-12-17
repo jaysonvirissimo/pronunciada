@@ -3,7 +3,7 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
-## Unreleased
+## 1.4.1 (2026-12-17)
 
 - `timings`: more exact word and sound edges. A second small network (1.6 MB) places the same edges from
   the whole recording and the two are averaged. On held-out speech, words that play whole go from 90.5 to

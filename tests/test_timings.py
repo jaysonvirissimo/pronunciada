@@ -183,3 +183,56 @@ def test_timing_module_imports_without_torch():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT,
                          env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin"})
     assert out.stdout.strip() == "False", out.stderr
+
+
+def test_a_sound_is_described_by_how_it_is_made():
+    from pronunciada import transitions as X
+
+    pause, p, b = X.describe(None), X.describe("p"), X.describe("b")
+    assert pause[-1] == 1 and p[-1] == 0 and not np.array_equal(p, b)
+    assert np.array_equal(X.describe("ɡ"), X.describe("g"))               # two spellings of one sound
+    assert X.describe("tʃ")[-3] == 1 and X.describe("t")[-3] == 0         # two parts, one part
+    assert X.describe("☃")[-2] == 1                                       # unknown symbol
+
+
+def test_decoding_finds_the_planted_changes():
+    from pronunciada import transitions as X
+
+    T, word = 200, [0, 0, 1]                                              # a b | pause | c
+    pp, ps, sp = (np.full((k, T), -8.0, np.float32) for k in (3, 4, 3))
+    sp[0, 40] = pp[1, 80] = ps[2, 120] = sp[2, 150] = ps[3, 180] = 8.0
+    on, en = X._decode(pp, ps, sp, np.zeros(T, np.float32), word)
+    assert np.allclose(on, [0.2, 0.4, 0.75], atol=0.006) and np.allclose(en, [0.4, 0.6, 0.9], atol=0.006)
+    assert X._decode(pp[:, :8], ps[:, :8], sp[:, :8], np.zeros(8, np.float32), word) is None
+
+
+@needs_model
+def test_a_long_recording_done_in_pieces_gives_the_same_times(monkeypatch):
+    from pronunciada import transitions as X
+    from pronunciada.audio import load_audio
+
+    lang, text, path = _sample("en-clean")
+    sc, wav = _scorer(lang), load_audio(path)
+    n = int(np.ceil(25 * 16000 / len(wav)))
+    long, words = np.concatenate([wav] * n), " ".join([text.rstrip(".")] * n)
+    a = sc.timings(long, words, check=False)
+    monkeypatch.setattr(X, "WHOLE", 1e9)
+    b = sc.timings(long, words, check=False)
+    d = [abs(x.start - y.start) for x, y in zip(a.words, b.words) if x.found and y.found]
+    assert len(d) == len(a.words) and np.percentile(d, 95) < 0.02
+
+
+@needs_model
+def test_times_without_the_inner_layers():
+    """A model file that does not give its inner layers still gives times, from the first two steps."""
+    from pronunciada import timing
+    from pronunciada.audio import load_audio
+
+    lang, text, path = _sample("en-clean")
+    sc, wav = _scorer(lang), load_audio(path)
+    ref = sc.g2p(text)
+    old = timing.align(sc.am.posteriors(wav), ref, wav)
+    lp, layers = sc.am.posteriors_and_layers(wav, ["enc0", "enc1", "enc5"])
+    assert np.array_equal(lp, sc.am.posteriors(wav))
+    new = timing.align(lp, ref, wav, layers=layers)
+    assert [x is None for x in old] == [x is None for x in new] and old != new

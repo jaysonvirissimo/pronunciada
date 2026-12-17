@@ -971,6 +971,22 @@ class AcousticModel:
             emb[k] = np.ascontiguousarray(v[:n], dtype=np.float32)
         return lp, emb
 
+    def posteriors_and_layers(self, wav, layers):
+        """(log-posteriors, {layer: [T', C]}) for the named inner layers, or (log-posteriors, None)
+        when the loaded model file does not give them."""
+        names = [ALL_LAYER_OUTPUTS[k] for k in layers]
+        if not self.embeddings or not set(names) <= {o.name for o in self.session.get_outputs()}:
+            return self.posteriors(wav), None
+        x = self._features(wav)
+        res = self.session.run(self._out_names[:2] + names,
+                               {"x": x[None].astype(np.float32), "x_lens": np.array([len(x)], dtype=np.int64)})
+        n = int(res[1][0])
+        out = {}
+        for k, v in zip(layers, res[2:]):
+            v = v[:, 0] if v.shape[1] == 1 and v.shape[0] != 1 else v[0]
+            out[k] = np.ascontiguousarray(v[:n], dtype=np.float32)
+        return self._fix(res[0][0, :n]), out
+
     def posteriors(self, wav) -> np.ndarray:
         """[T', 127] float32 log-posteriors in packaged token order."""
         return self.posteriors_from_features(self._features(wav))

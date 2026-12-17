@@ -5,6 +5,10 @@ Each release has full notes, with the measurements behind every change, on the
 
 ## Unreleased
 
+- `timings`: more exact word and sound edges. A second small network (1.6 MB) places the same edges from
+  the whole recording and the two are averaged. On held-out speech, words that play whole go from 90.5 to
+  94.3 % in English, 98.4 to 99.1 % in Mandarin and 91.1 to 93.0 % in German, and fewer clips catch a piece of
+  the next word. It takes 11 to 48 ms longer. Scores do not change (`results/timings.md`).
 - Browser demo: a sentence you type is turned into its expected sounds on your device, in all ten
   languages, by the library's own text code running in the page (Pyodide). The demo no longer sends
   the text to a server. Same answers as the Python library on 3,876 test sentences

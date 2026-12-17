@@ -15,7 +15,9 @@ extent of a sound. Here every frame is given to a sound:
 2. Refinement (`refine`). A small network (data/timing/refiner_knf.onnx, trained on open data only)
    reads 325 ms around every sound edge: 32 mel bands every 5 ms from kaldi-native-fbank and the
    model's probabilities of the sound on each side, and places the edge on a 5 ms grid or finer.
-3. Playback ranges (`clip_ranges`). Each word's range is its time plus padding; a short word is
+3. Second opinion (`transitions.py`). A network that reads the whole recording places the same edges
+   in its own way. The reported edge is the average of the two, which is better than either.
+4. Playback ranges (`clip_ranges`). Each word's range is its time plus padding; a short word is
    played together with a neighboring word.
 
 The numbers behind the constants are in results/timings.md. Only NumPy, ONNX Runtime and
@@ -288,11 +290,43 @@ def refine(lp: np.ndarray, spans, sounds, wav: np.ndarray):
     return [(float(st[i]), float(en[i])) if s else None for i, s in enumerate(spans)]
 
 
-def align(lp: np.ndarray, ref, wav: np.ndarray, skip_words=()):
-    """[(start, end) or None] per sound of `ref` (seconds, not yet limited to the recording)."""
+def align(lp: np.ndarray, ref, wav: np.ndarray, skip_words=(), layers=None):
+    """[(start, end) or None] per sound of `ref` (seconds, not yet limited to the recording).
+
+    layers: inner layers of the speech model (transitions.LAYERS). Without them the edges are those of
+    segment() and refine() alone."""
     toks, sounds = flat_target(ref)
-    spans = segment(lp, toks, sounds, wav, skip_words)
-    return refine(lp, spans, sounds, wav)
+    spans = refine(lp, segment(lp, toks, sounds, wav, skip_words), sounds, wav)
+    return spans if layers is None else _average(lp, layers, wav, sounds, spans, set(skip_words))
+
+
+def _average(lp, layers, wav, sounds, spans, skip):
+    """Edges halfway between `spans` and those of transitions.edges."""
+    from . import transitions
+
+    idx = [i for i, (_, w) in enumerate(sounds) if w not in skip]
+    if not any(spans[i] for i in idx):
+        return spans
+    first, last = [], 0.0                           # a sound with no symbol in the model sits at its neighbor
+    for i in idx:
+        first.append(spans[i] or (last, last))
+        last = first[-1][1]
+    got = transitions.edges(lp, layers, wav, [sounds[i][0] for i in idx], [sounds[i][1] for i in idx], first)
+    if got is None:
+        return spans
+    out, last = list(spans), 0.0
+    for i, a, b in zip(idx, *got):
+        if spans[i] is None:
+            continue
+        s = max(last, 0.5 * (spans[i][0] + float(a)))
+        e = max(s + MIN_SOUND, 0.5 * (spans[i][1] + float(b)))
+        out[i], last = (s, e), e
+    idx = [i for i in idx if out[i]]
+    for a, b in zip(idx, idx[1:]):                  # as in refine(): a gap this small is not a pause
+        if 0.0 < out[b][0] - out[a][1] < JOIN:
+            c = 0.5 * (out[a][1] + out[b][0])
+            out[a], out[b] = (out[a][0], c), (c, out[b][1])
+    return out
 
 
 # ----------------------------------------------------------------------------- playback ranges
@@ -430,10 +464,13 @@ def timings(scorer, audio, text, *, padding: float | None = None, short_word: fl
     spans: list = [None] * len(ref.phones)
     if not silent and len(wav) and any(said):
         t = time.perf_counter()
-        lp = scorer.am.posteriors(wav)
+        from .transitions import LAYERS
+
+        lp, layers = scorer.am.posteriors_and_layers(wav, [k for k, _ in LAYERS])
         timing["model"] = (time.perf_counter() - t) * 1e3
         t = time.perf_counter()
-        spans = align(lp, ref, wav, skip_words=[i for i, ok in enumerate(said) if not ok])
+        spans = align(lp, ref, wav, skip_words=[i for i, ok in enumerate(said) if not ok],
+                      layers=layers)
         timing["align"] = (time.perf_counter() - t) * 1e3
     words_se: list = []
     for w in ref.words:

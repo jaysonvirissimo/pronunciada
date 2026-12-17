@@ -36,9 +36,9 @@ reference recording does not change, so compute its times once and keep them.
 
 ## How exact it is
 
-On held-out native read speech the range keeps the whole word 90.5 % of the time in English, 98.4 %
-in Mandarin and 91.1 % in German, and lets in a piece of a neighboring word 6 to 13 % of the time.
-Word edges are within 50 ms of the reference about 92 % of the time in English and 98 % in Mandarin.
+On held-out native read speech the range keeps the whole word 94.3 % of the time in English, 99.1 %
+in Mandarin and 93.0 % in German, and lets in a piece of a neighboring word 5 to 12 % of the time.
+Word edges are within 50 ms of the reference about 94 % of the time in English and 99 % in Mandarin.
 The tables, the data and what was not measured are in
 [results/timings.md](../results/timings.md).
 

@@ -125,6 +125,22 @@
    "basis": "bench/align; results/align_boundaries.md; results/timings.md",
    "notes": "",
    "share_alike_question": false
+  },
+  {
+   "path": "timing/transitions.onnx",
+   "licence": "Apache-2.0",
+   "source": "LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0) and FLEURS (CC BY 4.0) train, NB Tale (National Library of Norway, CC0), and the CC BY 4.0 recordings of 27 DoReCo languages",
+   "basis": "results/timings.md (Training data and credits)",
+   "notes": "Read by timings() only, not by scoring.",
+   "share_alike_question": false
+  },
+  {
+   "path": "timing/transitions_tokens.npz",
+   "licence": "Apache-2.0",
+   "source": "project: articulatory description of the speech model's symbols (pronunciada/articulatory.py)",
+   "basis": "results/timings.md",
+   "notes": "",
+   "share_alike_question": false
   }
  ],
  "en": [
@@ -2729,6 +2745,22 @@
    "licence": "Apache-2.0",
    "source": "LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0) and FLEURS (CC BY 4.0) train, with forced-aligner times as the teacher",
    "basis": "bench/align; results/align_boundaries.md; results/timings.md",
+   "notes": "",
+   "share_alike_question": false
+  },
+  "timing/transitions.onnx": {
+   "path": "timing/transitions.onnx",
+   "licence": "Apache-2.0",
+   "source": "LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0) and FLEURS (CC BY 4.0) train, NB Tale (National Library of Norway, CC0), and the CC BY 4.0 recordings of 27 DoReCo languages",
+   "basis": "results/timings.md (Training data and credits)",
+   "notes": "Read by timings() only, not by scoring.",
+   "share_alike_question": false
+  },
+  "timing/transitions_tokens.npz": {
+   "path": "timing/transitions_tokens.npz",
+   "licence": "Apache-2.0",
+   "source": "project: articulatory description of the speech model's symbols (pronunciada/articulatory.py)",
+   "basis": "results/timings.md",
    "notes": "",
    "share_alike_question": false
   }

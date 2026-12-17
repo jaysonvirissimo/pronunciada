@@ -17,16 +17,22 @@ nothing refitted), so scoring keeps its own spans and the times come from here.
 2. A small network (403 KB, trained on open data only: LibriSpeech, AISHELL-3 and FLEURS in six more
    languages with an aligner as the teacher) reads 325 ms around each edge and places it on a 5 ms grid.
    It is the refiner of `results/align_boundaries.md` on kaldi-native-fbank features.
-3. With `check=True` (the default) the scorer's own checks run first: a word the omission model says
+3. A second network (1.6 MB, trained on open data only) reads the whole recording and places the same
+   edges in its own way. The reported edge is the average of the two. Added after 1.4.0.
+4. With `check=True` (the default) the scorer's own checks run first: a word the omission model says
    was not said gets no time, and a recording whose text cannot fit, or in which none of the text's
    sounds is heard, is reported as `fits=False`.
 
-The packaged code (NumPy and ONNX Runtime) gives the same edges as the research code in `bench/align`
-(PyTorch) within 0.002 ms on 85 recordings in five languages.
+The packaged code (NumPy and ONNX Runtime) gives the same edges as the research code (PyTorch): within
+0.002 ms for steps 1 and 2 on 85 recordings in five languages, and within 1 ms for 99.3 % or more of
+the edges of step 3 in every set below, before small gaps are closed.
 
 ## Data
 
-Native read speech. None of it was used to train anything that ships.
+Native read speech. The English, Mandarin and held-out German recordings were not used to train anything
+that ships. The German, French and Spanish development recordings come from the FLEURS training split,
+and about four in five of them were also in the training data of the second network. Their rows are
+marked with \* and say little about it.
 
 | Set | Labels | Development | Held out |
 |---|---|---|---|
@@ -45,15 +51,57 @@ Distance between the reported edge and the reference edge.
 
 | | Start: median | within 20 ms | within 50 ms | End: median | within 20 ms | within 50 ms |
 |---|---|---|---|---|---|---|
-| English, development | 9.7 ms | 72.2 % | 93.9 % | 9.9 ms | 69.0 % | 92.7 % |
-| English, held out | 11.9 ms | 65.8 % | 92.0 % | 11.3 ms | 66.7 % | 91.3 % |
-| Mandarin, development | 12.7 ms | 77.9 % | 97.7 % | 12.8 ms | 72.4 % | 97.6 % |
-| Mandarin, held out | 11.8 ms | 80.0 % | 97.9 % | 12.1 ms | 74.1 % | 97.6 % |
-| German, development | 6.0 ms | 80.0 % | 94.3 % | 6.3 ms | 76.8 % | 91.9 % |
-| German, held out | 7.3 ms | 75.4 % | 91.5 % | 8.4 ms | 72.0 % | 88.2 % |
-| French, development | 5.5 ms | 86.9 % | 94.8 % | 6.1 ms | 81.3 % | 91.8 % |
-| Spanish, development | 5.5 ms | 87.0 % | 96.5 % | 5.8 ms | 83.0 % | 95.1 % |
+| English, development | 9.0 ms | 78.8 % | 95.3 % | 9.1 ms | 75.3 % | 94.4 % |
+| English, held out | 10.2 ms | 72.1 % | 93.7 % | 10.0 ms | 71.6 % | 94.0 % |
+| Mandarin, development | 10.7 ms | 84.0 % | 98.6 % | 10.9 ms | 81.8 % | 98.5 % |
+| Mandarin, held out | 10.1 ms | 85.5 % | 98.8 % | 10.7 ms | 82.1 % | 98.8 % |
+| German, development\* | 8.1 ms | 79.8 % | 95.7 % | 8.0 ms | 77.7 % | 93.2 % |
+| German, held out | 9.1 ms | 74.3 % | 93.1 % | 9.1 ms | 71.6 % | 90.1 % |
+| French, development\* | 6.0 ms | 85.3 % | 95.4 % | 6.5 ms | 80.3 % | 92.6 % |
+| Spanish, development\* | 7.0 ms | 85.4 % | 97.6 % | 7.5 ms | 80.1 % | 96.0 % |
 
+### Against 1.4.0
+
+Held out. In 1.4.0 the edge came from steps 1 and 2 alone.
+
+| | Starts within 20 ms | Ends within 20 ms | Words not cut | Leak |
+|---|---|---|---|---|
+| English | 65.8 % → 72.1 % | 66.7 % → 71.6 % | 90.5 % → 94.3 % | 10.1 % → 8.7 % |
+| Mandarin | 80.0 % → 85.5 % | 74.1 % → 82.1 % | 98.4 % → 99.1 % | 5.9 % → 4.7 % |
+| German | 75.4 % → 74.3 % | 72.0 % → 71.6 % | 91.1 % → 93.0 % | 13.4 % → 11.7 % |
+
+The German, French and Spanish medians are 0.5 to 2 ms further from the Montreal Forced Aligner than
+before. Step 2 was trained to imitate that aligner. The new network's labels were corrected away from
+it, so less agreement with it is expected. The plain average was chosen on the development sets and
+the fourteen-language set below. The held-out sets had been scored once for 1.4.0 and were scored twice
+for this version: the first run showed the gain, then gaps under 20 ms between words were closed (the
+rule step 2 already had) and the final code was scored again.
+
+### Fourteen languages with edges checked by people
+
+[WildPhonemes](https://doi.org/10.5281/zenodo.24484757) (Abdul and Liu, 2026): 1,203 Common Voice clips, 14,939 words.
+Annotators corrected edges that started from the midpoint of two aligners. The sounds are given, so this
+tests the edges and not the text front-end. Word starts and ends within 25 ms, the tolerance its authors use:
+
+| | 1.4.0 | Now |
+|---|---|---|
+| **All** | 73.4 % | **76.9 %** |
+| English | 68.6 % | 71.5 % |
+| Mandarin | 72.5 % | 78.4 % |
+| Spanish | 80.6 % | 82.2 % |
+| French | 71.7 % | 74.6 % |
+| Russian | 76.2 % | 80.0 % |
+| Japanese | 78.5 % | 81.8 % |
+| Korean | 77.3 % | 79.1 % |
+| Arabic | 59.0 % | 64.1 % |
+| Greek | 75.3 % | 78.2 % |
+| Tamil | 55.7 % | 60.1 % |
+| Thai | 77.2 % | 81.4 % |
+| Urdu | 74.4 % | 77.8 % |
+| Vietnamese | 64.3 % | 71.4 % |
+| Cantonese | 78.9 % | 80.7 % |
+
+This set was also looked at when the average was chosen over the new network alone, so it is not a blind test.
 ## Playback ranges
 
 A range is the word plus padding on each side. In running speech there is no pause between most
@@ -68,20 +116,20 @@ Where a pause separates two words the range stops at the pause.
 
 | Padding | English: cut | leak | Mandarin: cut | leak | German: cut | leak | French: cut | leak | Spanish: cut | leak |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 19.2 % | 3.4 % | 17.1 % | 1.2 % | 20.6 % | 2.3 % | 12.9 % | 2.8 % | 13.1 % | 2.0 % |
-| 20 ms | 8.6 % | 6.0 % | 4.0 % | 3.8 % | 10.5 % | 6.2 % | 6.8 % | 4.4 % | 5.5 % | 4.6 % |
-| **30 ms** | 6.7 % | 9.4 % | 2.0 % | 7.4 % | 7.9 % | 10.5 % | 5.0 % | 5.6 % | 3.9 % | 8.0 % |
-| 40 ms | 5.1 % | 16.3 % | 1.3 % | 16.0 % | 5.6 % | 16.5 % | 4.2 % | 10.5 % | 2.9 % | 11.7 % |
-| 60 ms | 2.9 % | 60.9 % | 0.6 % | 68.4 % | 4.0 % | 68.4 % | 2.8 % | 61.2 % | 1.8 % | 64.5 % |
-| 100 ms | 2.3 % | 95.5 % | 0.3 % | 96.3 % | 3.2 % | 98.0 % | 2.0 % | 96.2 % | 0.7 % | 96.6 % |
+| 0 | 15.5 % | 1.8 % | 14.7 % | 0.7 % | 19.9 % | 1.8 % | 14.7 % | 2.4 % | 17.4 % | 1.2 % |
+| 20 ms | 6.7 % | 5.4 % | 2.8 % | 2.6 % | 9.6 % | 5.9 % | 5.8 % | 3.8 % | 5.3 % | 3.5 % |
+| **30 ms** | 4.4 % | 8.3 % | 1.2 % | 5.7 % | 6.3 % | 10.3 % | 4.2 % | 6.0 % | 2.9 % | 7.6 % |
+| 40 ms | 3.2 % | 13.5 % | 0.7 % | 13.6 % | 4.6 % | 15.3 % | 3.6 % | 10.5 % | 1.8 % | 11.8 % |
+| 60 ms | 2.2 % | 63.4 % | 0.3 % | 68.6 % | 3.1 % | 69.8 % | 2.0 % | 60.8 % | 1.3 % | 64.7 % |
+| 100 ms | 1.0 % | 96.5 % | 0.1 % | 96.7 % | 2.9 % | 98.3 % | 0.6 % | 96.0 % | 0.8 % | 96.4 % |
 
-Held out, scored once with the settings frozen:
+The same 30 ms won again with the new edges, also on English and Mandarin alone. Held out:
 
 | | Words | Not cut | Leak |
 |---|---|---|---|
-| English | 652 | 90.5 % | 10.1 % |
-| Mandarin | 4,871 | 98.4 % | 5.9 % |
-| German | 2,025 | 91.1 % | 13.4 % |
+| English | 652 | 94.3 % | 8.7 % |
+| Mandarin | 4,871 | 99.1 % | 4.7 % |
+| German | 2,025 | 93.0 % | 11.7 % |
 
 A word shorter than 0.12 s ("a", "the", "in") is played together with the word after it, or the word
 before it when it is last (`clip_words` says which words a range covers). That threshold is a
@@ -102,9 +150,12 @@ Median on a laptop, four threads.
 
 | Recording | With the checks | `check=False` |
 |---|---|---|
-| 3 s (English) | 82 ms | 46 ms |
-| 4 s (Mandarin) | 111 ms | 62 ms |
-| 11 s (Spanish) | 255 ms | 142 ms |
+| 3 s (English) | 93 ms | 59 ms |
+| 4 s (Mandarin) | 121 ms | 77 ms |
+| 11 s (Spanish) | 277 ms | 177 ms |
+
+The second network adds 11 to 15 ms to a clip of 3 to 4 s and 36 to 48 ms to one of 11 s. A recording longer than
+20 s is done in pieces of about 12 s; on a 48 s test recording that gave the same edges as one pass.
 
 A reference recording does not change, so an app can compute its times once and keep them.
 
@@ -113,8 +164,16 @@ A reference recording does not change, so an app can compute its times once and 
 - Synthetic reference voices. There are no hand-labelled word times for them here.
 - Learner speech. All sets above are native read speech; on hesitant or heavily accented speech the
   edges are likely less exact.
-- Korean, Japanese, Italian, Portuguese and Russian run, but have no reference times in this test.
+- Italian and Portuguese run, but have no reference times here. Korean, Japanese and Russian are measured only
+  with the sounds given (the fourteen-language table).
 - The C++ core does not have this function yet.
+
+## Training data and credits
+
+The second network learned from LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0), FLEURS (CC BY 4.0),
+[NB Tale](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-31/) from the National Library of
+Norway (CC0) and 27 languages of [DoReCo 2.0](https://doreco.huma-num.fr/) (Seifart, Paschen and Stave, eds.), using only the recordings
+and annotations under CC BY 4.0: Cashinahua (Reiter, Sabine); Gorwaa (Harvey, Andrew); Kakabe (Vydrina, Alexandra); Daakie (Krifka, Manfred); Sadu (Xu, Xianming / Bai, Bibo); Tabasaran (Bogomolova, Natalia / Ganenkov, Dmitry / Schiborr, Nils Norman); Mojeño Trinitario (Rose, Françoise); Vera'a (Schnell, Stefan); Arapaho (Cowell, Andrew); Bora (Seifart, Frank); Dalabon (Ponsonnet, Maïa); Asimjeeg Datooga (Griscom, Richard); Fanbyak (Franjieh, Michael); Baïnounk Gubëeher (Cobbinah, Alexander Yao); Jejuan (Kim, Soung-U); Kamas (Gusev, Valentin / Klooster, Tiina / Wagner-Nagy, Beáta / Arkhipov, Alexandre); Komnzo (Döhler, Christian); Northern Kurdish (Kurmanji) (Haig, Geoff / Vollmer, Maria / Thiele, Hanna); Nǁng (Güldemann, Tom / Ernszt, Martina / Siegmund, Sven / Witzlack-Makarevich, Alena); Texistepec Popoluca (Wichmann, Søren); Resígaro (Seifart, Frank); Ruuli (Witzlack-Makarevich, Alena / Namyalo, Saudah / Kiriggwajjo, Anatol / Molochieva, Zarina); Sanzhi Dargwa (Forker, Diana / Schiborr, Nils Norman); Savosavo (Wegener, Claudia); Sümi (Teo, Amos); Svan (Gippert, Jost); Teop (Mosel, Ulrike).
 
 ## Reproduce
 

@@ -39,6 +39,28 @@ build/pronunciada/csrc/pronunciada-score --model models/model.q4.onnx --bundle m
 The WAV file must be 16 kHz mono (16-bit PCM or 32-bit float). The result is a JSON object: the
 sentence probability, and per word and per sound a probability with start and end times.
 
+## Any language, from IPA
+
+The IPA tier ([docs/LANGUAGES.md](../docs/LANGUAGES.md#ipa)) has a bundle of its own: the universal
+models and nothing fitted to a language. The pronunciation is written in IPA and turned into a
+target in Python, ahead of time; the core does not read IPA text.
+
+```bash
+python scripts/export_cpp_bundle.py --lang ipa --out models  # pronunciada-ipa.bin (2 MB)
+python -c "import json; from pronunciada.core import phones_from_ipa; print(json.dumps(phones_from_ipa('ˈa.mat', 'amat')))" > target.json
+build/pronunciada/csrc/pronunciada-score --model models/model.q4.onnx --bundle models/pronunciada-ipa.bin --wav clip.wav --target target.json
+```
+
+`ˈa.mat` is one way to say Latin *amat*; the transcription is yours to choose, and the scorer holds
+the recording to what you wrote. Look at the target's `warnings` when you make it: a symbol the
+speech model does not have is dropped and named there. The result has sound, word and sentence
+probabilities and times, and with `model.q4.scoring.onnx` the 0-10 word and sentence scores. It has
+no stress, tone or length scores and no nativeness, as in Python. A target made for a core language
+is refused by this bundle, and an IPA target by a core language's bundle. The numbers are those of
+the Python package ([results/cpp_parity_ipa.md](../results/cpp_parity_ipa.md)); how good they are
+for a language is not measured outside the ten core languages
+([results/ipa_tier.md](../results/ipa_tier.md)).
+
 ## From another language
 
 `pronunciada/c-api/c-api.h` is the C API (create a scorer, score samples against a target, free the

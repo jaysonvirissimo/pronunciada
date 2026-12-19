@@ -20,7 +20,9 @@ struct PronunciationScorerConfig {
   /// two internal layers declared as outputs.
   std::string model;
 
-  /// The language bundle written by scripts/export_cpp_bundle.py.
+  /// The language bundle written by scripts/export_cpp_bundle.py: one of the
+  /// ten core languages, or the IPA tier (--lang ipa), which scores a target
+  /// of lang "ipa" with the universal models and nothing of a language.
   std::string bundle;
 
   /// Threads of the speech model; 0 = ONNX Runtime's default.

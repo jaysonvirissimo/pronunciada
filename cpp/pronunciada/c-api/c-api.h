@@ -63,7 +63,9 @@ typedef struct PronunciadaScorerConfig {
   /// The speech model, model.q4.onnx. A language that scores tones needs
   /// model.q4.scoring.onnx.
   const char *model;
-  /// The language bundle, pronunciada-<lang>.bin.
+  /// The language bundle, pronunciada-<lang>.bin. pronunciada-ipa.bin is the
+  /// bundle of the IPA tier (any language): it scores a target of lang "ipa",
+  /// made beforehand by the Python package's phones_from_ipa.
   const char *bundle;
   /// Threads of the speech model; 0 = ONNX Runtime's default.
   int32_t num_threads;
@@ -173,7 +175,8 @@ PRONUNCIADA_API const PronunciadaScorer *PronunciadaCreateScorerFromBuffers(
 /// Frees a scorer. NULL is allowed. Does not fail.
 PRONUNCIADA_API void PronunciadaDestroyScorer(const PronunciadaScorer *scorer);
 
-/// The language of the bundle, for example "en". Owned by the scorer.
+/// The language of the bundle, for example "en"; "ipa" for the bundle of the
+/// IPA tier. Owned by the scorer.
 /// Returns "" when scorer is NULL.
 PRONUNCIADA_API const char *PronunciadaScorerLanguage(
     const PronunciadaScorer *scorer);

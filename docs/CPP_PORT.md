@@ -531,3 +531,86 @@ Earlier sections of this page mention it as it was when written.
   they are loaded (lengths, children below their parent, category sets), which covers a damaged
   bundle of the earlier kind. Checked with the address and undefined-behaviour sanitizers on 230
   more damaged bundles, 3,579 malformed targets and 366 malformed WAVE files: no report.
+
+## 19 December: the IPA tier
+
+The core scores the IPA tier of the package ([LANGUAGES.md](LANGUAGES.md): any language, the
+pronunciation written in IPA, the universal models). The target is made ahead of time in Python,
+`pronunciada.core.phones_from_ipa(ipa, text)`, and scored with a bundle of the tier's own:
+
+```bash
+python scripts/export_cpp_bundle.py --lang ipa     # pronunciada-ipa.bin, 2.1 MB
+```
+
+- **What selects the tier** is the bundle: its `meta/lang` is `ipa`, which
+  `PronunciadaScorerLanguage` returns. No function, struct field, target field or bundle entry
+  was added, and the bundle format is version 1. The C++ sources are unchanged apart from
+  comments: every part a language adds was already read only when its bundle has it.
+- **What the bundle holds** is what `Scorer("ipa")` loads, read under the same configuration key
+  (`_generic`): the universal sound model with no bias, the word models, the `sentence_r4` trees,
+  the `word_reg_r6` word score with its projection, the omission formula, the sound-distance table.
+  It has no adapter, no native statistics, no contrast caps, no heads, no tone, stress or length
+  model, no lead-in recordings, no one-word models and no nativeness. The speech model's output is
+  used as it is, and the three inputs that compare a sound with native speech are missing values,
+  as in Python.
+- **What a result has**: sound, word and sentence probabilities, completeness, times, and with
+  `model.q4.scoring.onnx` the 0-10 word score and the 0-1 sentence scores. Not there, as in
+  Python's IPA tier: stress, tone and length scores, nativeness. The two-sound check and the
+  audio-quality gate are not in the core for any language.
+- **Marks in the target are ignored.** A target may carry stress, tone, tense or length marks and
+  other readings of a word (one written by a core language's front-end and relabelled does). The
+  IPA bundle has nothing that reads them.
+- **Targets and bundles do not mix.** A target whose `lang` is a core language is refused by the
+  IPA bundle, and an `ipa` target by a core language's bundle ("target is for 'es', the bundle is
+  for 'ipa'"). A target without `lang` is scored by whichever bundle is loaded, as before.
+- **Warnings are data.** A symbol outside the speech model's inventory is dropped when the target is
+  made and named in its `warnings` (`ipa_dropped:2`); the core passes them to the result. Read them
+  when the target is built: the device cannot repair a transcription.
+- **No IPA text on the device.** The core takes targets only, as for every language.
+
+Parity (`scripts/cpp_parity.py --lang ipa --source en,de,es,fr,it,ja,ko,pt,ru,zh --clips 60
+--strictness 0,0.5,1 --edge`, with and without `--full`; reports
+`results/cpp_parity_ipa.md` and `results/cpp_parity_ipa_posteriors.md`). The tier has no
+recordings of its own, so, as in `results/ipa_tier.md`, each core language's front-end writes the
+pronunciation of its own clips and the target is scored as `ipa`: 600 FLEURS train clips, and for
+the first clip of each language five recordings that are not a reading of it (digital silence,
+noise, faint noise, the clip cut to 0.3 s, another clip), each at strictness 0, 0.5 and 1. That is
+1,950 results, 42,114 words and 203,451 sounds.
+
+| check | Python side | largest difference |
+|---|---|---|
+| arithmetic (Python's frame probabilities in) | `Scorer("ipa", prosody=False, delivery=False)` | 1.6e-19 |
+| end to end from the WAV file, `model.q4.onnx` | the same | 1.6e-19 |
+| end to end from the WAV file, `model.q4.scoring.onnx` | `Scorer("ipa")`, nothing switched off | 1.6e-19 |
+
+No word differs in `omitted`, no clip in completeness, none of 669,072 times by more than 0.5 ms;
+the 0-10 word scores, 0-2 sound scores and 0-1 sentence scores are equal. The no-speech rule
+fires on the same recordings. The ten pronunciations written by hand in
+`tests/data/ipa_prompts.jsonl` (the committed sample recordings; a one-word and a two-word prompt,
+sounds that may be left out, a dropped symbol) give the same: `--lang ipa --manifest
+tests/data/ipa_prompts.jsonl`, which needs no download beyond the speech model. With the IPA tier
+the end-to-end numbers are as close as the arithmetic ones because the one step that differs
+between the two sides in a core language, the adapter's matrix product, is not there.
+
+The check does see a wrong bundle: with the one `export_cpp_bundle.py` wrote for `--lang ipa`
+before this change (the older sentence trees and word score, read under the wrong configuration
+key) every 0-10 word score and every 0-1 sentence score is off, by up to 1.3 and 0.21.
+
+Core languages: the ten bundles are byte-identical before and after the exporter change, and
+the command-line tool built from the changed sources is byte-identical to the one built before.
+
+Also checked, with the IPA bundle: a bundle cut short or with one bit changed, a core target, a
+target with no words, of another version, over 4,000 sounds, with 40 alternatives of one sound or
+with a symbol that is not a token, an 8 kHz recording and a strictness that is not a number are
+each refused with the message they had; the same target scored again after another recording
+gives the same result; `--external-model 1` gives the same result. The address and
+undefined-behaviour sanitizers report nothing on these and on the non-speech recordings.
+
+Speed, 60 Spanish clips (11 s on average), four threads, an Apple M1: 195 ms per clip with the
+IPA bundle and 229 ms with the Spanish one (55 and 47 times faster than real time). The speech
+model takes the same time; what comes after it takes 48 ms against 78 ms, the IPA bundle having no
+stress model and no heads.
+
+Not checked here: the WebAssembly build and a phone. Parity with Python is all this section
+claims. How well the tier judges a language is a separate question, measured for the ten core
+languages in `results/ipa_tier.md` and for no other.

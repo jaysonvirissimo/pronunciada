@@ -2,6 +2,8 @@
 
     python scripts/cpp_parity.py --lang en [--clips 60] [--binary PATH] [--model PATH] [--bundle PATH]
         [--work DIR] [--out results/cpp_parity_en.md]
+    python scripts/cpp_parity.py --lang ipa --source en,de,es [--clips 60] [--full] [--strictness 0,0.5,1]
+        [--edge]
 
 Clips: the language's practice clips (bench/opt/clips.json, FLEURS train, 20) and then further FLEURS
 train clips of the language (manifest sorted by id, numpy default_rng(20261129 + language index)
@@ -20,11 +22,17 @@ Two checks:
                  tolerance --tol-arith (1e-7; one input, a float32 exponential, can differ from
                  NumPy's in its last bit, which moves a capped Mandarin sound by about 2e-8)
     end to end   the C++ tool starts from the WAV file; tolerance --tol (1e-4)
-Compared: sentence probability; per word prob, sounds_prob, present_prob (and tone_prob); per sound
+Compared: sentence probability and completeness; per word prob, sounds_prob, present_prob (and tone_prob); per sound
 prob, p_lenient, p_strict; per syllable tone_prob and the character score; timestamps.
 
 The report also says how far the reference configuration is from the default product
 (Scorer(lang, frontend=False) with nothing switched off), per output.
+
+The IPA tier (--lang ipa, docs/LANGUAGES.md) has no recordings of its own. As in bench/eval_ipa_tier.py,
+each --source language's front-end writes the pronunciation of its FLEURS train clips and the target is
+handed to the universal scorer as lang "ipa" (--clips per source language); the stress, tone and length
+marks such a target carries must change nothing. With --manifest the text is the pronunciation in IPA.
+The tier has no tones or stress, so --full is one end-to-end check against Scorer("ipa") as it ships.
 
 Tones (--tone). The Python pitch tracker computes a correlation with NumPy's single-precision FFT.
 In digital silence (a constant signal) the true value of its difference function is zero and the
@@ -52,6 +60,19 @@ sys.path.insert(0, str(ROOT))
 
 LANGS = ["en", "de", "es", "fr", "it", "ja", "ko", "pt", "ru", "zh"]
 CACHE = Path("~/.cache/pronunciada/cpp").expanduser()
+
+
+def edge_cases(wav: np.ndarray, other: np.ndarray, seed: int) -> list[tuple[str, np.ndarray]]:
+    """Recordings that are not a reading of the target (--edge): what the no-speech rule, the floor
+    probabilities and the "text too long" path give must be the same on both sides. `other`: another
+    clip, scored against this clip's target."""
+    rng = np.random.default_rng(seed)
+    n = len(wav)                                 # long enough for the text; "cut" is the one that is not
+    return [("silence", np.zeros(n, np.float32)),
+            ("noise", (0.05 * rng.standard_normal(n)).astype(np.float32)),
+            ("faint", (1e-4 * rng.standard_normal(n)).astype(np.float32)),
+            ("cut", wav[:int(0.3 * 16000)].copy()),
+            ("other", other.copy())]
 
 
 def pick_clips(lang: str, n: int, digits: bool = False) -> list[dict]:
@@ -165,6 +186,7 @@ def normalise(d: dict) -> dict:
 
 PROB_FIELDS = {  # label -> (level, key)
     "sentence probability": ("sentence", "prob"),
+    "sentence: completeness": ("sentence", "completeness"),
     "sentence: accuracy (0-1)": ("sentence", "accuracy"),
     "sentence: fluency (0-1)": ("sentence", "fluency"),
     "sentence: prosody (0-1)": ("sentence", "prosodic"),
@@ -272,12 +294,21 @@ def main() -> None:
     ap.add_argument("--words", type=int, default=2,
                     help="with --short: how many of the target's first words to keep (1 checks the one-word rule)")
     ap.add_argument("--manifest", type=Path, default=None,
-                    help="score these recordings instead of FLEURS: JSON lines with path and text (the first "
-                         "--clips of them); e.g. one-character Mandarin recordings for the one-syllable tone model")
+                    help="score these recordings instead of FLEURS: JSON lines with path and text, and an id "
+                         "when a recording comes twice (the first --clips of them); e.g. one-character Mandarin "
+                         "recordings for the one-syllable tone model, or tests/data/ipa_prompts.jsonl for --lang ipa")
     ap.add_argument("--lead-in", dest="lead_in", action="store_true",
                     help="with the lead-in recordings switched on on both sides (PRONUNCIADA_CARRIER=1, --lead-in 1)")
     ap.add_argument("--digits", action="store_true",
                     help="only clips whose prompt contains a number (FLEURS train, sorted by id)")
+    ap.add_argument("--source", type=lambda x: [v for v in x.split(",") if v], default=[],
+                    help="with --lang ipa: the languages whose FLEURS clips are scored, their front-ends "
+                         "writing the pronunciation (comma-separated; --clips of each)")
+    ap.add_argument("--strictness", type=lambda x: [float(v) for v in x.split(",") if v], default=[0.5],
+                    help="score every clip at each of these strictness values (comma-separated; default 0.5)")
+    ap.add_argument("--edge", action="store_true",
+                    help="also score, against the first target of each language, recordings that are not a "
+                         "reading of it: digital silence, noise, faint noise, the clip cut to 0.3 s, another clip")
     ap.add_argument("--binary", type=Path, default=CACHE / "build/pronunciada/csrc/pronunciada-score")
     ap.add_argument("--model", type=Path, default=None)
     ap.add_argument("--bundle", type=Path, default=None)
@@ -287,14 +318,24 @@ def main() -> None:
     ap.add_argument("--tol-arith", type=float, default=1e-7)
     ap.add_argument("--threads", type=int, default=0)
     a = ap.parse_args()
+    lang = a.lang
+    ipa = lang == "ipa"
+    if ipa and not (a.source or a.manifest):
+        ap.error("--lang ipa needs --source (languages whose clips are scored) or --manifest")
+    if a.source and (not ipa or a.manifest or a.digits or a.short or a.lead_in or [x for x in a.source if x not in LANGS]):
+        ap.error("--source takes core languages and goes with --lang ipa alone")
+    if ipa and a.tone and not a.full:
+        ap.error("the IPA tier has no tones or stress: use --full")
     if a.full:
         a.tone = True
-    lang = a.lang
+    # the references of the pitch-based numbers (below); the IPA tier has none
+    pitch = a.tone and not ipa
     model = a.model or CACHE / "model" / ("model.q4.scoring.onnx" if a.tone else "model.q4.onnx")
     bundle = a.bundle or CACHE / "bundles" / f"pronunciada-{lang}.bin"
     work = a.work or CACHE / "parity" / (lang + ("-full" if a.full else "-tone" if a.tone else "")
                                          + (("-short" + ("" if a.words == 2 else str(a.words))) if a.short else "") + ("-digits" if a.digits else "")
-                                         + ("-leadin" if a.lead_in else "") + ("-" + a.manifest.stem if a.manifest else ""))
+                                         + ("-leadin" if a.lead_in else "") + ("-" + a.manifest.stem if a.manifest else "")
+                                         + ("-edge" if a.edge else ""))
     out = a.out or ROOT / "results" / f"cpp_parity_{lang}.md"
     work.mkdir(parents=True, exist_ok=True)
 
@@ -328,18 +369,25 @@ def main() -> None:
     ref_scorer = Scorer(lang, frontend=False, **kw)
     if a.manifest:
         rows = [json.loads(x) for x in a.manifest.read_text(encoding="utf-8").splitlines() if x.strip()]
-        clips = [{"id": Path(r["path"]).stem, "audio": r["path"], "text": r["text"]} for r in rows[:a.clips]]
+        clips = [{"id": r.get("id", Path(r["path"]).stem), "audio": r["path"], "text": r["text"]}
+                 for r in rows[:a.clips]]
+    elif ipa:
+        clips = [dict(c, source=src) for src in a.source for c in pick_clips(src, a.clips)]
     else:
         clips = pick_clips(lang, a.clips, a.digits)
     refs, items, self_diff, direct = [], [], [], []
     r20_words = 0
-    if a.tone:
+    first: dict = {}                             # --edge: the first clip of each language
+    if pitch:
         from pronunciada.prosody import f0 as F0
 
         direct_scorer = Scorer(lang, frontend=False, **kw)     # its own cache of posteriors
+    todo = []                                    # (clip, samples, target)
     for c in clips:
         wav = load_audio(c["audio"])
-        target = phones_for(c["text"], lang)
+        # IPA tier: the pronunciation the clip's own language writes, scored as lang "ipa"
+        target = phones_for(c["text"], c.get("source", lang))
+        target["lang"] = lang
         if a.short:
             # a short clip: the speech's first a.short seconds and the first two words of the target
             from pronunciada.audio import speech_frames
@@ -354,62 +402,83 @@ def main() -> None:
         for w, f, o in zip(target["words"], flags, WL.oov_words(rft)):
             w["uncertain"] = bool(f)
             w["oov"] = bool(o)
+        todo.append((c, wav, target))
+        key = c.get("source", lang)
+        if a.edge and key not in first:
+            first[key] = len(todo) - 1
+    for key, k in first.items():
+        c, wav, target = todo[k]
+        other = todo[k + 1][1] if k + 1 < len(todo) else wav[::-1]
+        for name, x in edge_cases(wav, other, 20261219 + LANGS.index(key) if key in LANGS else 20261219):
+            todo.append((dict(c, id=f"{c['id']}-{name}"), x, target))
+    for c, wav, target in todo:
         stem = work / c["id"]
         sf.write(f"{stem}.wav", wav, 16000, subtype="FLOAT")
         Path(f"{stem}.target.json").write_text(json.dumps(target, ensure_ascii=False), encoding="utf-8")
-        res = score_phones(wav, 16000, target, lang, scorer=ref_scorer)
-        lpa = np.ascontiguousarray(res._pronunciada["lpa"], np.float32)  # noqa: SLF001
-        lpa.tofile(f"{stem}.lp.f32")
-        refs.append(as_dict(res, ref_scorer if a.full else None))
-        r20_words += len(res._pronunciada.get("r20", {}).get("alts", []))  # noqa: SLF001
-        Path(f"{stem}.ref.json").write_text(json.dumps(refs[-1], ensure_ascii=False), encoding="utf-8")
-        if a.tone:
-            # Python against itself: the same recording one part in a million louder
-            louder = (wav * np.float32(1.000001)).astype(np.float32)
-            self_diff.append(diff(refs[-1], as_dict(score_phones(louder, 16000, target, lang, scorer=ref_scorer),
-                                                    ref_scorer if a.full else None)))
-            # diagnostic reference: the pitch tracker's correlation summed directly, not by FFT
-            F0.np = DirectCorrelation()
-            try:
-                direct.append(as_dict(score_phones(wav.copy(), 16000, target, lang, scorer=direct_scorer),
-                                      direct_scorer if a.full else None))
-            finally:
-                F0.np = np
-        items.append({"id": c["id"], "stem": str(stem), "samples": int(len(wav)), "target": target, "wav": wav})
+        for s in a.strictness:
+            # results of a strictness other than the default go to files of their own
+            o = str(stem) + ("" if s == 0.5 else f".s{s:g}")
+            res = score_phones(wav, 16000, target, lang, strictness=s, scorer=ref_scorer)
+            lpa = np.ascontiguousarray(res._pronunciada["lpa"], np.float32)  # noqa: SLF001
+            lpa.tofile(f"{stem}.lp.f32")
+            refs.append(as_dict(res, ref_scorer if a.full else None))
+            r20_words += len(res._pronunciada.get("r20", {}).get("alts", []))  # noqa: SLF001
+            Path(f"{o}.ref.json").write_text(json.dumps(refs[-1], ensure_ascii=False), encoding="utf-8")
+            if pitch:
+                # Python against itself: the same recording one part in a million louder
+                louder = (wav * np.float32(1.000001)).astype(np.float32)
+                self_diff.append(diff(refs[-1], as_dict(
+                    score_phones(louder, 16000, target, lang, strictness=s, scorer=ref_scorer),
+                    ref_scorer if a.full else None)))
+                # diagnostic reference: the pitch tracker's correlation summed directly, not by FFT
+                F0.np = DirectCorrelation()
+                try:
+                    direct.append(as_dict(score_phones(wav.copy(), 16000, target, lang, strictness=s,
+                                                       scorer=direct_scorer), direct_scorer if a.full else None))
+                finally:
+                    F0.np = np
+            items.append({"id": c["id"] + ("" if s == 0.5 else f" (strictness {s:g})"), "stem": str(stem), "out": o,
+                          "strictness": s, "samples": int(len(wav)), "target": target, "wav": wav})
     for k in env:
         del os.environ[k]
     full_scorer = Scorer(lang, frontend=False)
-    product = [as_dict(score_phones(it["wav"], 16000, it["target"], lang, scorer=full_scorer),
-                       full_scorer if a.full else None) for it in items]
+    product = [as_dict(score_phones(it["wav"], 16000, it["target"], lang, strictness=it["strictness"],
+                                    scorer=full_scorer), full_scorer if a.full else None) for it in items]
 
     # ---- C++: both modes, one process each
     def run(mode: str) -> tuple[list[dict], float]:
-        lst = work / f"list_{mode}.tsv"
-        rows = []
-        for it in items:
-            o = f"{it['stem']}.{mode}.json"
-            row = [f"{it['stem']}.wav", f"{it['stem']}.target.json", o]
-            if mode == "arith":
-                row += [f"{it['stem']}.lp.f32", str(it["samples"])]
-            rows.append("\t".join(row))
-        lst.write_text("\n".join(rows) + "\n", encoding="utf-8")
-        cmd = [str(a.binary), "--bundle", str(bundle), "--list", str(lst)]
-        if mode == "e2e" or a.tone:
-            cmd += ["--model", str(model)]
-        if not a.tone:
-            cmd += ["--prosody", "0"]
-        if not a.full:
-            cmd += ["--delivery", "0"]
-        if a.lead_in:
-            cmd += ["--lead-in", "1"]
-        if a.threads:
-            cmd += ["--num-threads", str(a.threads)]
-        t = time.perf_counter()
-        p = subprocess.run(cmd, capture_output=True, text=True)
-        dt = time.perf_counter() - t
-        if p.returncode != 0:
-            raise SystemExit(f"{' '.join(cmd)}\nfailed:\n{p.stderr[-2000:]}")
-        return [normalise(json.loads(Path(f"{it['stem']}.{mode}.json").read_text(encoding="utf-8")))
+        dt = 0.0
+        for s in a.strictness:
+            lst = work / f"list_{mode}{'' if s == 0.5 else f'.s{s:g}'}.tsv"
+            rows = []
+            for it in items:
+                if it["strictness"] != s:
+                    continue
+                o = f"{it['out']}.{mode}.json"
+                row = [f"{it['stem']}.wav", f"{it['stem']}.target.json", o]
+                if mode == "arith":
+                    row += [f"{it['stem']}.lp.f32", str(it["samples"])]
+                rows.append("\t".join(row))
+            lst.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            cmd = [str(a.binary), "--bundle", str(bundle), "--list", str(lst)]
+            if mode == "e2e" or a.tone:
+                cmd += ["--model", str(model)]
+            if not a.tone:
+                cmd += ["--prosody", "0"]
+            if not a.full:
+                cmd += ["--delivery", "0"]
+            if a.lead_in:
+                cmd += ["--lead-in", "1"]
+            if a.threads:
+                cmd += ["--num-threads", str(a.threads)]
+            if s != 0.5:
+                cmd += ["--strictness", repr(s)]
+            t = time.perf_counter()
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            dt += time.perf_counter() - t
+            if p.returncode != 0:
+                raise SystemExit(f"{' '.join(cmd)}\nfailed:\n{p.stderr[-2000:]}")
+        return [normalise(json.loads(Path(f"{it['out']}.{mode}.json").read_text(encoding="utf-8")))
                 for it in items], dt
 
     modes = ["e2e"] if a.tone else ["arith", "e2e"]
@@ -425,33 +494,44 @@ def main() -> None:
     # clips on which Python itself is stable (tone mode): the gate is on these
     clip_max = lambda d: max((max(v) for v in d["fields"].values() if v), default=0.0)  # noqa: E731
     self_max = [clip_max(d) for d in self_diff]
-    stable = [v <= a.tol for v in self_max] if a.tone else [True] * len(items)
+    stable = [v <= a.tol for v in self_max] if pitch else [True] * len(items)
 
     n_words = sum(len(r["words"]) for r in refs)
     n_sounds = sum(len(w["phones"]) for r in refs for w in r["words"])
-    secs = sum(it["samples"] for it in items) / 16000
-    L = [f"# C++ core against Python: {lang}" + (" (with tones)" if a.tone else ""), "",
-         f"Written by `scripts/cpp_parity.py`. Package {pronunciada.__version__}; {len(items)} FLEURS train clips "
-         f"({secs / 60:.1f} minutes, {n_words} words, {n_sounds} sounds); model `{model.name}`, bundle `{bundle.name}` "
-         f"({bundle.stat().st_size / 1e6:.2f} MB).", "",
+    secs = sum(len(w) for _, w, _ in todo) / 16000
+    what = "FLEURS train clips"
+    if ipa and a.source:
+        what = (f"recordings: {a.clips} FLEURS train clips of each of {', '.join(a.source)}, the language's own "
+                "front-end writing the pronunciation that is then scored as `ipa`")
+    elif a.manifest:
+        what = f"recordings of `{a.manifest.name}`"
+    if a.edge:
+        what += ("; with, for the first clip of each language, five recordings that are not a reading of it "
+                 "(digital silence, noise, faint noise, the clip cut to 0.3 s, another clip)")
+    if a.strictness != [0.5]:
+        what += "; each scored at strictness " + ", ".join(f"{s:g}" for s in a.strictness)
+    L = [f"# C++ core against Python: {lang}" + (" (with tones)" if pitch else ""), "",
+         f"Written by `scripts/cpp_parity.py`. Package {pronunciada.__version__}; {len(todo)} {what} "
+         f"({secs / 60:.1f} minutes, {n_words} words, {n_sounds} sounds scored); model `{model.name}`, bundle "
+         f"`{bundle.name}` ({bundle.stat().st_size / 1e6:.2f} MB).", "",
          f"Python side: `{config}`.", ""]
     if r20_words:
         L += [f"Words re-scored against their other readings (round 20) by the Python side: {r20_words}.", ""]
     names = {"arith": ("Arithmetic check", "The C++ tool reads Python's frame probabilities, so only the ported "
                        "scoring code is compared."),
              "e2e": ("End-to-end check", "The C++ tool starts from the WAV file: its own features, its own run of the "
-                     "speech model, its own adapter.")}
+                     "speech model" + (" (the IPA tier has no adapter)." if ipa else ", its own adapter."))}
     for m in modes:
         s = summ[m]
         title, what = names[m]
-        verdict = "see the gate below" if a.tone else ("PASS" if s["pass"] else "FAIL")
+        verdict = "see the gate below" if pitch else ("PASS" if s["pass"] else "FAIL")
         L += [f"## {title}: {verdict}", "",
               f"{what} Tolerance {s['tol']:g}; largest difference {s['max']:.2e}.", "", table(s), ""]
-        if not s["pass"] and not a.tone:
+        if not s["pass"] and not pitch:
             bad = sorted(((v, items[i]["id"]) for i, v in enumerate(per_clip[m]) if v > s["tol"]), reverse=True)
             L += [f"Clips over the tolerance: {len(bad)} of {len(items)}.", ""]
             L += [f"- `{cid}`: {v:.2e}" for v, cid in bad[:10]] + [""]
-    if a.tone:
+    if pitch:
         pc = per_clip["e2e"]
         dd = [diff(r, c) for r, c in zip(direct, res_cpp["e2e"][0])]
         sd = summarise(dd, a.tol)
@@ -505,7 +585,7 @@ def main() -> None:
     for m in modes:
         print(f"{m}: {'PASS' if summ[m]['pass'] else 'FAIL'}  max {summ[m]['max']:.3e}  ({res_cpp[m][1]:.1f} s for "
               f"{len(items)} clips)")
-    if a.tone:
+    if pitch:
         print(f"against Python with direct correlation: max {summ['direct']['max']:.3e}; against unchanged Python: "
               f"{len(items) - summ['e2e']['clips_over_tol']} of {len(items)} clips within {a.tol:g}")
     print(out)

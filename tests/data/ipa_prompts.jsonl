@@ -1,0 +1,10 @@
+{"id": "en-sentence", "path": "site/samples/en-clean.mp3", "text": "ɪt wʌz ɡʊd fɔɹ mi"}
+{"id": "en-optional-sound", "path": "site/samples/en-clean.mp3", "text": "[ɪt w(ə)z ɡʊd f(ɔ)ɹ miː]"}
+{"id": "en-one-word", "path": "site/samples/en-clean.mp3", "text": "ɡʊd"}
+{"id": "en-two-words", "path": "site/samples/en-clean.mp3", "text": "ɡʊd fɔɹ"}
+{"id": "es-syllables-and-stress", "path": "site/samples/es-native.mp3", "text": "los lu.t͡ʃa.ˈðo.ɾes kom.pa.ˈɲe.ɾos de ˈlu.na tam.ˈbjen le rin.ˈdje.ɾon o.me.ˈna.xe"}
+{"id": "es-broad", "path": "site/samples/es-native.mp3", "text": "/los lutʃadoɾes kompaɲeɾos de luna tambjen le rindjeɾon omenaxe/"}
+{"id": "es-wrong-inflection", "path": "site/samples/es-native.mp3", "text": "los lu.t͡ʃa.ˈðo.ɾes kom.pa.ˈɲe.ɾos de ˈlu.na tam.ˈbjen le rin.ˈdjo o.me.ˈna.xe"}
+{"id": "fr-nasal-vowels", "path": "site/samples/fr-native.mp3", "text": "le pɔʁ sɔ̃ pɔʁ.tœʁ də la ma.la.di ki ɛ ɑ̃.sɥit tʁɑ̃s.miz a lɔm paʁ le mus.tik"}
+{"id": "de-long-vowels", "path": "site/samples/de-native.mp3", "text": "pa.ˈʁiː.zɐn zaːkt man naːx ˌeː.ɡo.ˈt͡sɛn.tʁɪʃ ˈʊn.høːf.lɪç ʊnt a.ʁo.ˈɡant t͡suː zaɪ̯n"}
+{"id": "de-dropped-symbol", "path": "site/samples/de-native.mp3", "text": "pa.ˈʁiː.zɐn zaːkt man2 naːx ˌeː.ɡo.ˈt͡sɛn.tʁɪʃ ˈʊn.høːf.lɪç ʊnt a.ʁo.ˈɡant t͡suː zaɪ̯n"}

@@ -1,10 +1,16 @@
 """Write one language's scoring data as a single flat file for the C++ core (cpp/, docs/CPP_PORT.md).
 
     python scripts/export_cpp_bundle.py --lang en [--out DIR]
+    python scripts/export_cpp_bundle.py --lang ipa [--out DIR]
 
 Output: DIR/pronunciada-<lang>.bin (default DIR: ~/.cache/pronunciada/cpp/bundles). The C++ reader
 (cpp/pronunciada/csrc/pronunciation-bundle.cc) maps the file and hands out typed arrays by name; it
 reads no .npz, zip or JSON.
+
+--lang ipa writes the bundle of the IPA tier (docs/LANGUAGES.md), pronunciada-ipa.bin: the
+universal models that the Python Scorer("ipa") loads and nothing of any language (no adapter, no
+native statistics, no caps, heads, tones or stress). With it the core scores a target of lang "ipa",
+made beforehand by pronunciada.core.phones_from_ipa.
 
 File layout (little-endian):
     bytes 0-7    b"PRNCBNDL"
@@ -194,8 +200,15 @@ def build(lang: str) -> Bundle:
     from pronunciada import audio as AU
     from pronunciada import calibrate as C
     from pronunciada import variants as V
+    from pronunciada.scorer import GENERIC
     from pronunciada.text import ipa as IPA
+    from pronunciada.text.base import normalize_lang, tier
 
+    lang = normalize_lang(lang)        # a core language or "ipa"; anything else raises
+    # the config key under which the Python Scorer reads its sound, sentence and word-score models
+    # (pronunciada/scorer.py): the language, or GENERIC for the IPA tier. Everything else is looked
+    # up under the language itself, where the IPA tier has nothing
+    ck = lang if tier(lang) == "core" else GENERIC
     data = Path(pronunciada.__file__).resolve().parent / "data"
     calib = data / "calib"
     cfg = json.loads((calib / "config.json").read_text(encoding="utf-8"))
@@ -230,8 +243,8 @@ def build(lang: str) -> Bundle:
         b.array("dist", z["dist"].astype(np.float32))
     # calibrators: the shown sound model, the universal one, word, word 0-10, sentence
     uni = cfg["universal_sound_model"]
-    name, bias = C.sound_model_for(lang)
-    b.scalar("meta/universal_bias", float(cfg.get("bias", {}).get(lang, 0.0)))
+    name, bias = C.sound_model_for(ck)
+    b.scalar("meta/universal_bias", float(cfg.get("bias", {}).get(ck, 0.0)))
     b.scalar("meta/sound_bias", float(bias))
     add_level_model(b, "universal", uni, calib)
     if name != uni:
@@ -240,7 +253,7 @@ def build(lang: str) -> Bundle:
     add_level_model(b, "word_reg", "word_reg", calib)
     # the posteriors-only sentence trees (config "sentence_model"); the newer English trees read
     # delivery features and internal layers and give the same sentence probability
-    add_level_model(b, "sentence", cfg.get("sentence_model", {}).get(lang, "sentence"), calib)
+    add_level_model(b, "sentence", cfg.get("sentence_model", {}).get(ck, "sentence"), calib)
     add_caps(b, lang, calib)
     om = json.loads((calib / "omission.json").read_text(encoding="utf-8"))
     b.array("omission/coef", np.asarray(om["coef"], np.float64))
@@ -252,7 +265,7 @@ def build(lang: str) -> Bundle:
     shift = cfg.get("uncertain_word", {}).get(lang)
     b.scalar("meta/uncertain_shift", float("nan") if shift is None else float(shift))
     add_prosody(b, lang, cfg, data)
-    add_scores(b, lang, cfg, calib)
+    add_scores(b, lang, cfg, calib, ck)
     add_heads(b, lang)
     return b
 
@@ -479,7 +492,7 @@ def _projection(b: Bundle, prefix: str, name: str, calib: Path) -> bool:
     return True
 
 
-def add_scores(b: Bundle, lang: str, cfg: dict, calib: Path) -> None:
+def add_scores(b: Bundle, lang: str, cfg: dict, calib: Path, ck: str) -> None:
     """What the human-scale scores read: the 0-10 word score model with its projection of the
     word's pooled layer, the nativeness model; for English the 0-2 sound score models with their
     per-sound layer inputs, the sentence trees with the delivery inputs and the sequence head.
@@ -489,7 +502,7 @@ def add_scores(b: Bundle, lang: str, cfg: dict, calib: Path) -> None:
     keys = list(A.ALL_LAYER_OUTPUTS)
     b.lines("layers/keys", keys)
     b.lines("layers/outputs", [A.ALL_LAYER_OUTPUTS[k] for k in keys])
-    ws = cfg.get("word_score_model", {}).get(lang)
+    ws = cfg.get("word_score_model", {}).get(ck)        # ck: the config key of build()
     if ws and (calib / f"{ws}.npz").exists():
         add_level_model(b, "word_score", ws, calib)
         _projection(b, "word_score_proj/", ws, calib)
@@ -666,10 +679,18 @@ def main() -> None:
                     help="ko / zh: the aspiration head fitted without share-alike data (PRONUNCIADA_PERMISSIVE=1); "
                          "the file is written as pronunciada-<lang>-permissive.bin")
     a = ap.parse_args()
+    from pronunciada.text.base import normalize_lang
+
+    try:
+        lang = normalize_lang(a.lang)          # "en-GB" -> "en"; "und" -> "ipa"
+    except ValueError as e:
+        ap.error(str(e))
+    if a.permissive and lang == "ipa":
+        ap.error("--permissive is for ko and zh; the IPA tier has no such head")
     if a.permissive:
         os.environ["PRONUNCIADA_PERMISSIVE"] = "1"
-    b = build(a.lang)
-    dest = a.out / f"pronunciada-{a.lang}{'-permissive' if a.permissive else ''}.bin"
+    b = build(lang)
+    dest = a.out / f"pronunciada-{lang}{'-permissive' if a.permissive else ''}.bin"
     n = b.write(dest)
     print(f"{dest}  {n / 1e6:.2f} MB  {len(b.entries)} entries")
 
